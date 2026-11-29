@@ -45,6 +45,20 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x70, 0x01, 0x00, 0x00])), .unknown)
     }
 
+    func testEightBytePatchInfoIsRead() {
+        XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x84, 0x0E, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00])), .libre2)
+    }
+
+    func testGeneration2WithAListedFirstByteIsUnknown() {
+        // An Australian sensor: first byte 7F like EU ones, but security version A (generation 2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x7F, 0x0E, 0x3A, 0x04, 0x00, 0x00])), .unknown)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x7F, 0x0E, 0x31, 0x01, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x9D, 0x08, 0x30, 0x01, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0xC5, 0x09, 0x30, 0x01, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0xC6, 0x09, 0x31, 0x01, 0x00, 0x00])), .libre2)
+    }
+
     func testWrongSensorTypeShowsThePatchInfo() {
         // A first byte that isn't a known Libre 2 one, as a new sensor batch can report.
         let patchInfo = Data([0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC])
