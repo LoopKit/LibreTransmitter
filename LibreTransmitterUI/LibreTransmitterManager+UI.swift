@@ -55,7 +55,8 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
         let hostedView = DismissibleHostingController(
             content: settingsView
                 .navigationTitle(self.localizedTitle)
-                .environmentObject(displayGlucosePreference)
+                .environmentObject(displayGlucosePreference),
+            isModalInPresentation: false
         )
 
         let nav = CGMManagerSettingsNavigationViewController(rootViewController: hostedView)
