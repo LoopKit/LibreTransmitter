@@ -232,10 +232,31 @@ class LibreTransmitterTests: XCTestCase {
         let sample = NewGlucoseSample(date: Date(), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 100),
                                       condition: nil, trend: nil, trendRate: nil, isDisplayOnly: false, wasUserEntered: false,
                                       syncIdentifier: "test", device: nil, isBackfill: false)
-        XCTAssertTrue(LibreTransmitterManagerV3.startsUpdateInterval(after: .newData([sample])))
-        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .newData([])))
-        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .noData))
-        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .error(LibreError.noValidSensorData)))
+        // Before the first delivery only readings for Loop start the interval
+        XCTAssertTrue(LibreTransmitterManagerV3.startsUpdateInterval(after: .newData([sample]), hasDeliveredReading: false))
+        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .newData([]), hasDeliveredReading: false))
+        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .noData, hasDeliveredReading: false))
+        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .error(LibreError.noValidSensorData), hasDeliveredReading: false))
+        // After it, every update does, as before
+        XCTAssertTrue(LibreTransmitterManagerV3.startsUpdateInterval(after: .noData, hasDeliveredReading: true))
+        XCTAssertTrue(LibreTransmitterManagerV3.startsUpdateInterval(after: .error(LibreError.noValidSensorData), hasDeliveredReading: true))
+    }
+
+    func testDirectUpdateIntervalWithAndWithoutOneMinuteReadings() {
+        let last = Date(timeIntervalSince1970: 1_800_000_000)
+        func due(_ seconds: TimeInterval, oneMinute: Bool) -> Bool {
+            LibreTransmitterManagerV3.directUpdateIsDue(lastUpdate: last, now: last.addingTimeInterval(seconds),
+                                                        minimumInterval: Features.minimumDirectUpdateInterval(oneMinuteReadingsEnabled: oneMinute))
+        }
+        XCTAssertTrue(LibreTransmitterManagerV3.directUpdateIsDue(lastUpdate: nil, now: last, minimumInterval: 270), "first update")
+        // Every 5 minutes: packets 1 to 4 minutes later wait, the one at 5 minutes goes through
+        XCTAssertFalse(due(60, oneMinute: false))
+        XCTAssertFalse(due(240, oneMinute: false))
+        XCTAssertFalse(due(270, oneMinute: false))
+        XCTAssertTrue(due(300, oneMinute: false))
+        // One minute readings: every packet goes through
+        XCTAssertFalse(due(30, oneMinute: true))
+        XCTAssertTrue(due(60, oneMinute: true))
     }
 
     func testMacAddressIsShownWithColons() {

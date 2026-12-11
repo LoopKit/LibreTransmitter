@@ -72,7 +72,7 @@ extension LibreTransmitterManagerV3 {
         let now = Date()
         // Leave a small tolerance around the sensor's nominal 1- or 5-minute cadence.
         let minimumUpdateInterval = Features.currentMinimumDirectUpdateInterval
-        if let nextAllowedUpdate = lastDirectUpdate?.addingTimeInterval(minimumUpdateInterval), nextAllowedUpdate >= now {
+        if !Self.directUpdateIsDue(lastUpdate: lastDirectUpdate, now: now, minimumInterval: minimumUpdateInterval) {
             logger.debug("last BLE update was less than \(minimumUpdateInterval) seconds ago, aborting Loop update")
             //self.logDeviceCommunication("Sensor didUpdate (not used) \(bleData)", type: .receive)
             return
@@ -156,7 +156,11 @@ extension LibreTransmitterManagerV3 {
         }
 
         if newGlucose.isEmpty {
-            self.countTimesWithoutData &+= 1
+            // Before the first reading has been delivered, an empty packet is tried again with the next
+            // one and doesn't count towards the "no valid sensor data" error, which assumes the interval.
+            if hasDeliveredReading {
+                self.countTimesWithoutData &+= 1
+            }
             // The first reading after a (re)start is always shown in settings, even when the filter
             // leaves nothing to report to Loop. Settings read latestBackfill, which stays untouched
             // here so the next filter start is still the date of what Loop has.
@@ -171,6 +175,7 @@ extension LibreTransmitterManagerV3 {
                 + "newest valid \(valid.map { Int(now.timeIntervalSince($0.startDate)) }.min().map(String.init) ?? "none") s old, "
                 + "filter start \(filterStart.map { "\(Int(now.timeIntervalSince($0))) s ago" } ?? "none")", type: .connection)
         } else {
+            hasDeliveredReading = true
             self.latestBackfill = glucose.max { $0.startDate < $1.startDate }
             // The newest reading carries the trend; backfilled readings before it don't
             if let latestBackfill, let newestSample = newGlucose.max(by: { $0.date < $1.date }) {
@@ -203,19 +208,28 @@ extension LibreTransmitterManagerV3 {
             await delegate?.cgmManager(self, hasNew: result)
         }
 
-        // The next update waits only after readings were handed to Loop; a packet that gave nothing
-        // is tried again with the next one, a minute later.
-        if Self.startsUpdateInterval(after: result) {
+        // Until the first reading has been handed to Loop, a packet that gave nothing is tried again
+        // with the next one, a minute later. After that every update starts the interval, as before.
+        if Self.startsUpdateInterval(after: result, hasDeliveredReading: hasDeliveredReading) {
             lastDirectUpdate = Date()
         }
 
     }
 
-    /// Whether `result` was readings for Loop, which starts the minimum interval until the next update.
-    static func startsUpdateInterval(after result: CGMReadingResult) -> Bool {
-        if case .newData(let samples) = result {
-            return !samples.isEmpty
+    /// Whether an update ends in the minimum interval until the next one: when it gave readings for
+    /// Loop, or once a reading has been delivered since the manager started.
+    static func startsUpdateInterval(after result: CGMReadingResult, hasDeliveredReading: Bool) -> Bool {
+        if case .newData(let samples) = result, !samples.isEmpty {
+            return true
         }
-        return false
+        return hasDeliveredReading
+    }
+
+    /// Whether a BLE update at `now` is allowed after one at `lastUpdate`.
+    static func directUpdateIsDue(lastUpdate: Date?, now: Date, minimumInterval: TimeInterval) -> Bool {
+        guard let lastUpdate else {
+            return true
+        }
+        return lastUpdate.addingTimeInterval(minimumInterval) < now
     }
 }

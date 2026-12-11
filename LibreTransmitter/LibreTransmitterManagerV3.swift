@@ -259,6 +259,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         proxy = nil
         lastConnected = nil
         lastDirectUpdate = nil
+        hasDeliveredReading = false
     }
     
     open func establishProxy() {
@@ -293,6 +294,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
     // when was the libre2 direct ble update last received?
     var lastDirectUpdate: Date?
+    /// Whether a reading has been handed to Loop since this manager started
+    var hasDeliveredReading = false
 
     internal var countTimesWithoutData: Int = 0
 
