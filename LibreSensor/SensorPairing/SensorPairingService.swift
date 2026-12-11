@@ -19,6 +19,8 @@ public enum PairingError: Error {
     case decryptionError
     case noPatchInfo
     case nfcNotSupported
+    case gen2CredentialsUnavailable
+    case readInterrupted
 }
 
 extension PairingError: LocalizedError {
@@ -37,6 +39,10 @@ extension PairingError: LocalizedError {
             return LocalizedString("Could not get patch info", comment: "error description for PairingError.noPatchInfo")
         case .nfcNotSupported:
             return LocalizedString("Phone NFC not supported!", comment: "error description for PairingError.nfcNotSupported")
+        case .gen2CredentialsUnavailable:
+            return LocalizedString("Could not read streaming credentials from this sensor", comment: "error description for PairingError.gen2CredentialsUnavailable")
+        case .readInterrupted:
+            return LocalizedString("The sensor scan was interrupted", comment: "error description for PairingError.readInterrupted")
         }
     }
 
@@ -44,6 +50,10 @@ extension PairingError: LocalizedError {
         switch self {
         case .nfcNotSupported:
             return LocalizedString("Your phone or app is not enabled for NFC communications, which is needed to pair to libre2 sensors", comment: "Recovery suggestion for PairingError.nfcNotSupported")
+        case .gen2CredentialsUnavailable:
+            return LocalizedString("This sensor uses a newer security generation that is not fully supported yet", comment: "Recovery suggestion for PairingError.gen2CredentialsUnavailable")
+        case .readInterrupted:
+            return LocalizedString("Hold the top of your phone still against the sensor until the scan finishes, and try again", comment: "Recovery suggestion for PairingError.readInterrupted")
         default:
             return nil
         }
@@ -87,13 +97,13 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
         errorSubject.eraseToAnyPublisher()
     }
     
-    private func sendError(_ error: Error) {
+    func sendError(_ error: Error) {
         DispatchQueue.main.async { [weak self] in
             self?.errorSubject.send(error)
         }
     }
 
-    private func sendUpdate(_ info: SensorPairingInfo) {
+    func sendUpdate(_ info: SensorPairingInfo) {
         DispatchQueue.main.async { [weak self] in
             self?.readingsSubject.send(info)
         }
@@ -135,6 +145,22 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                     return
                 case .success:
                     tag.customCommand(requestFlags: .highDataRate, customCommandCode: 0xA1, customRequestParameters: Data()) { response, error in
+
+                        // Without patchInfo the sensor type, and so its generation, is unknown
+                        guard error == nil, response.count == 6 || response.count == 8 else {
+                            session.invalidate(errorMessage: PairingError.noPatchInfo.localizedDescription)
+                            self.sendError(PairingError.noPatchInfo)
+                            return
+                        }
+
+                        // Gen2 sensors do not answer the standard block read used below,
+                        // so they take their own path from here (SensorPairingService+Gen2).
+                        if (try? Libre2Gen2.securityGeneration(patchInfo: [UInt8](response))) == 2 {
+                            self.pairGen2(session: session, tag: tag,
+                                          sensorUID: Data(tag.identifier.reversed()),
+                                          patchInfo: response)
+                            return
+                        }
 
                         for i in 0 ..< requests {
                             tag.readMultipleBlocks(
@@ -195,7 +221,7 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                                             self.sendError(PairingError.noSensorData)
                                             return
                                         }
-                                        
+
                                         guard sensorType == .libre2  else {
                                             let error = PairingError.wrongSensorType(patchInfo: patchInfo)
                                             self.logger.error("Pairing stopped, not a Libre 2 sensor: patch info \(patchHex, privacy: .public), type \(sensorType.description, privacy: .public)")
@@ -207,14 +233,14 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                                         
 
                                         do {
-                                            let decryptedBytes = try Libre2.decryptFRAM(type: sensorType, id: [UInt8](sensorUID), info: patchInfo, data: [UInt8](fram))
+                                            let decryptedBytes = try Libre2.decryptCheckedFRAM(id: [UInt8](sensorUID), info: patchInfo, data: [UInt8](fram))
 
                                             self.sendUpdate(SensorPairingInfo(uuid: sensorUID, patchInfo: patchInfo, fram: Data(decryptedBytes), streamingEnabled: streamingEnabled, macAddress: macAddress))
                                             session.invalidate()
                                             return
                                         } catch {
-                                            print("problem decrypting")
-                                            session.invalidate(errorMessage: PairingError.decryptionError.localizedDescription)
+                                            self.logger.error("Pairing stopped, could not decrypt a first-generation Libre 2: patch info \(patchHex, privacy: .public), \(String(describing: error), privacy: .public)")
+                                            session.invalidate(errorMessage: "\(PairingError.decryptionError.localizedDescription) (patch info: \(patchHex.uppercased()))")
                                             self.sendError(PairingError.decryptionError)
                                         }
                                     }

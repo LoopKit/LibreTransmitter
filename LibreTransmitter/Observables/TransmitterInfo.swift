@@ -14,12 +14,14 @@ public class TransmitterInfo: ObservableObject, Equatable, Hashable {
     @Published public var transmitterType = ""
     @Published public var transmitterMacAddress = ""
     @Published public var sensorType = ""
+    /// Empty when the sensor's region isn't known
+    @Published public var sensorRegion = ""
 
     public static func == (lhs: TransmitterInfo, rhs: TransmitterInfo) -> Bool {
          lhs.battery == rhs.battery && lhs.hardware == rhs.hardware &&
          lhs.firmware == rhs.firmware && lhs.connectionState == rhs.connectionState &&
          lhs.transmitterType == rhs.transmitterType && lhs.transmitterMacAddress == rhs.transmitterMacAddress &&
-         lhs.sensorType == rhs.sensorType
+         lhs.sensorType == rhs.sensorType && lhs.sensorRegion == rhs.sensorRegion
 
      }
 
