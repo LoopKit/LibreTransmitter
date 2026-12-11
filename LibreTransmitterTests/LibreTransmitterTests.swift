@@ -18,6 +18,14 @@ class LibreTransmitterTests: XCTestCase {
         LibreGlucose(unsmoothedGlucose: 120, glucoseDouble: 120, timestamp: now.addingTimeInterval(-60 * minutesAgo))
     }
 
+    func testGlucoseIsReportedInWholeMgdl() {
+        let glucose = LibreGlucose(unsmoothedGlucose: 115.43, glucoseDouble: 115.43, timestamp: Date())
+        XCTAssertEqual(glucose.quantity.doubleValue(for: .milligramsPerDeciliter), 115)
+        let upper = LibreGlucose(unsmoothedGlucose: 115.5, glucoseDouble: 115.5, timestamp: Date())
+        XCTAssertEqual(upper.quantity.doubleValue(for: .milligramsPerDeciliter), 116)
+        XCTAssertEqual(glucose.glucoseDouble, 115.43, "trends keep the unrounded value")
+    }
+
     // Libre 2 BLE backfill: nothing while readings arrive on time; after a gap, readings from the
     // packet at least 4.5 minutes apart and from both ends of the gap, newest first.
     func testBLEBackfillOnlyAfterAGap() {
