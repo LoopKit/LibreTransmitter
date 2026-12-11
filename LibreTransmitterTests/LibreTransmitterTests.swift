@@ -8,6 +8,7 @@
 
 import XCTest
 @testable import LibreTransmitter
+import LoopKit
 
 class LibreTransmitterTests: XCTestCase {
 
@@ -225,6 +226,16 @@ class LibreTransmitterTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testOnlyReadingsForLoopStartTheUpdateInterval() {
+        let sample = NewGlucoseSample(date: Date(), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 100),
+                                      condition: nil, trend: nil, trendRate: nil, isDisplayOnly: false, wasUserEntered: false,
+                                      syncIdentifier: "test", device: nil, isBackfill: false)
+        XCTAssertTrue(LibreTransmitterManagerV3.startsUpdateInterval(after: .newData([sample])))
+        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .newData([])))
+        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .noData))
+        XCTAssertFalse(LibreTransmitterManagerV3.startsUpdateInterval(after: .error(LibreError.noValidSensorData)))
     }
 
     func testMacAddressIsShownWithColons() {

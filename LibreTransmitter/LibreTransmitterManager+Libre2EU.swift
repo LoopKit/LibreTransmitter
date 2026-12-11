@@ -157,6 +157,19 @@ extension LibreTransmitterManagerV3 {
 
         if newGlucose.isEmpty {
             self.countTimesWithoutData &+= 1
+            // The first reading after a (re)start is always shown in settings, even when the filter
+            // leaves nothing to report to Loop. Settings read latestBackfill, which stays untouched
+            // here so the next filter start is still the date of what Loop has.
+            let valid = glucose.filter { $0.isStateValid }
+            if latestBackfill == nil, let newest = valid.max(by: { $0.startDate < $1.startDate }) {
+                DispatchQueue.main.async {
+                    self.glucoseInfoObservable.glucose = newest.quantity
+                    self.glucoseInfoObservable.date = newest.timestamp
+                }
+            }
+            logDeviceCommunication("No reading to report to Loop: \(glucose.count) computed, \(valid.count) valid, "
+                + "newest valid \(valid.map { Int(now.timeIntervalSince($0.startDate)) }.min().map(String.init) ?? "none") s old, "
+                + "filter start \(filterStart.map { "\(Int(now.timeIntervalSince($0))) s ago" } ?? "none")", type: .connection)
         } else {
             self.latestBackfill = glucose.max { $0.startDate < $1.startDate }
             // The newest reading carries the trend; backfilled readings before it don't
@@ -190,7 +203,19 @@ extension LibreTransmitterManagerV3 {
             await delegate?.cgmManager(self, hasNew: result)
         }
 
-        lastDirectUpdate = Date()
+        // The next update waits only after readings were handed to Loop; a packet that gave nothing
+        // is tried again with the next one, a minute later.
+        if Self.startsUpdateInterval(after: result) {
+            lastDirectUpdate = Date()
+        }
 
+    }
+
+    /// Whether `result` was readings for Loop, which starts the minimum interval until the next update.
+    static func startsUpdateInterval(after result: CGMReadingResult) -> Bool {
+        if case .newData(let samples) = result {
+            return !samples.isEmpty
+        }
+        return false
     }
 }

@@ -81,6 +81,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         set {
             delegate.delegate = newValue
             refreshDelegateStartDate()
+            // A reading that came before Loop attached must not delay the first one it can get
+            lastDirectUpdate = nil
         }
     }
 
