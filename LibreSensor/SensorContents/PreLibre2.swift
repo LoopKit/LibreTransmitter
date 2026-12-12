@@ -48,6 +48,20 @@ public enum Libre2 {
         return result
     }
 
+    /// Decrypts first-generation Libre 2 FRAM read at pairing and checks its CRCs.
+    /// Every first-generation Libre 2 is decrypted this one way, whatever its first patch info
+    /// byte or region, so failed CRCs are what would show a batch that needs something else.
+    static func decryptCheckedFRAM(id: [UInt8], info: Data, data: [UInt8]) throws -> [UInt8] {
+        struct FRAMCRCError: Error {
+            let errorDescription = "Decrypted FRAM fails its CRCs"
+        }
+        let decrypted = try decryptFRAM(type: .libre2, id: id, info: info, data: data)
+        guard SensorData(bytes: decrypted)?.hasValidCRCs == true else {
+            throw FRAMCRCError()
+        }
+        return decrypted
+    }
+
     /// Decrypts Libre 2 BLE payload
     /// - Parameters:
     ///   - id: ID/Serial of the sensor. Could be retrieved from NFC as uid.

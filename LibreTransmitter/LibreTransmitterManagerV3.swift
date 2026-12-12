@@ -81,6 +81,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         set {
             delegate.delegate = newValue
             refreshDelegateStartDate()
+            // A reading that came before Loop attached must not delay the first one it can get
+            lastDirectUpdate = nil
         }
     }
 
@@ -257,6 +259,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         proxy = nil
         lastConnected = nil
         lastDirectUpdate = nil
+        hasDeliveredReading = false
     }
     
     open func establishProxy() {
@@ -291,6 +294,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
     // when was the libre2 direct ble update last received?
     var lastDirectUpdate: Date?
+    /// Whether a reading has been handed to Loop since this manager started
+    var hasDeliveredReading = false
 
     internal var countTimesWithoutData: Int = 0
 
@@ -369,7 +374,8 @@ extension LibreTransmitterManagerV3 {
                 self.transmitterInfoObservable.hardware = metaData.hardware ?? ""
                 self.transmitterInfoObservable.firmware = metaData.firmware ?? ""
                 self.transmitterInfoObservable.sensorType = metaData.sensorType()?.description ?? "Unknown"
-                self.transmitterInfoObservable.transmitterMacAddress = metaData.macAddress ?? ""
+                self.transmitterInfoObservable.sensorRegion = metaData.sensorRegion()?.description ?? ""
+                self.transmitterInfoObservable.transmitterMacAddress = metaData.macAddress?.formattedMacAddress ?? ""
 
             }
             let now = Date.now
@@ -451,7 +457,8 @@ extension LibreTransmitterManagerV3 {
                 self.sensorInfoObservable.sensorAgeLeft = humanReadableTimeLeft
                 self.sensorInfoObservable.sensorState = "Operational"
                 self.sensorInfoObservable.sensorState = "Operational"
-                let family = SensorFamily.libre2
+                // The serial number starts with the product family, patchInfo[2]'s high nibble
+                let family = sensor.patchInfo.count > 2 ? SensorFamily(rawValue: Int(sensor.patchInfo[2] >> 4)) ?? .libre2 : .libre2
                 self.sensorInfoObservable.sensorSerial = SensorSerialNumber(withUID: sensor.uuid, sensorFamily: family)?.serialNumber ?? "-"
 
                 if let mapping = UserDefaults.standard.calibrationMapping,
