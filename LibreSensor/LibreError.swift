@@ -17,6 +17,7 @@ public enum LibreError: Error {
     case invalidAutoCalibrationCredentials
     case encryptedSensor
     case noValidSensorData
+    case gen2KeysUnavailable
 
     public var errorDescription: String {
         switch self {
@@ -37,6 +38,8 @@ public enum LibreError: Error {
             return "Invalid Auto Calibration Credentials"
         case .encryptedSensor:
             return "Encrypted or unsupported libre sensor detected."
+        case .gen2KeysUnavailable:
+            return "The keys for this Libre 2 Gen 2 sensor are not available yet. Connect to the internet so they can be downloaded."
         }
     }
 }

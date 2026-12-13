@@ -40,9 +40,21 @@ struct Libre2DirectSetup: View {
         do {
             try pairingService.pairSensor()
         } catch {
-            let message = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
-            presentableStatus = StatusMessage(title: error.localizedDescription, message: message)
+            present(error)
         }
+    }
+
+    private func present(_ error: Error) {
+        let message = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
+        presentableStatus = StatusMessage(title: error.localizedDescription, message: message)
+    }
+
+    /// An error during the scan: the NFC sheet closes by itself, so keep the reason on screen until it is acknowledged.
+    func receivePairingError(_ error: Error) {
+        isPairing = false
+        #if !targetEnvironment(simulator)
+        present(error)
+        #endif
     }
     
     func receivePairingInfo(_ info: SensorPairingInfo) {
@@ -73,7 +85,8 @@ struct Libre2DirectSetup: View {
 
         let max = info.sensorData?.maxMinutesWearTime ?? 0
 
-        let sensor = Sensor(uuid: info.uuid, patchInfo: info.patchInfo, maxAge: max, sensorName: info.sensorName, macAddress: info.macAddress)
+        let sensor = Sensor(uuid: info.uuid, patchInfo: info.patchInfo, maxAge: max, sensorName: info.sensorName, macAddress: info.macAddress,
+                            keyIndex: info.keyIndex, streamingAuthData: info.streamingAuthData)
         UserDefaults.standard.preSelectedSensor = sensor
 
         SelectionState.shared.selectedUID = pairingInfo.uuid
@@ -136,6 +149,7 @@ struct Libre2DirectSetup: View {
         .navigationBarBackButtonHidden(true)
         .navigationBarItems(leading: cancelButton)  // the pair button does the save process for us! //, trailing: saveButton)
         .onReceive(pairingService.publisher, perform: receivePairingInfo)
+        .onReceive(pairingService.errorPublisher, perform: receivePairingError)
         .alert(item: $presentableStatus) { status in
             Alert(title: Text(status.title), message: Text(status.message), dismissButton: .default(Text("Got it!")))
         

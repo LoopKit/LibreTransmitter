@@ -449,6 +449,20 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     }
     
    
+    /// Whether a name of the form ABBOTT<serial number> belongs to the sensor with this uid. The
+    /// serial number's first character is the product family, so only the ten characters derived
+    /// from the uid are compared.
+    static func nameMatchesSerial(_ name: String, uid: Data) -> Bool {
+        let prefix = "ABBOTT"
+        guard name.uppercased().hasPrefix(prefix),
+              let serial = SensorSerialNumber(withUID: uid, sensorFamily: .libre2)?.serialNumber,
+              serial.count == 11 else {
+            return false
+        }
+        let advertised = name.uppercased().dropFirst(prefix.count)
+        return advertised.count == 11 && advertised.dropFirst() == serial.dropFirst()
+    }
+
     private func verifyLibre2ManufacturerData(peripheral: CBPeripheral, selectedUid: Data ,advertisementData: [String: Any]) -> Bool {
         guard let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data else {
             logger.debug("manufacturerData was not retrieved")
@@ -494,8 +508,14 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
              // Starting in mid 2025, libre2 plus sensors in europe identify them self with
              // their mac address in the device name
              if let peripheralName = peripheral.name, let preselectedMac = sensor?.macAddress  {
-                 verified = peripheralName == preselectedMac
+                 verified = peripheralName.caseInsensitiveCompare(preselectedMac) == .orderedSame
                  logger.debug("Verifiying libre2 connection using mac address method:. \(verified)")
+             }
+
+             // Older sensors identify themselves as ABBOTT<serial number>
+             if !verified, let peripheralName = peripheral.name {
+                 verified = Self.nameMatchesSerial(peripheralName, uid: selectedUid)
+                 logger.debug("Verifiying libre2 connection using serial number method: \(verified)")
              }
              
              if !verified {
@@ -692,6 +712,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         } else {
             self.reset()
             requestData()
+            self.activePlugin?.didUpdateNotificationState(peripheral, characteristic: characteristic)
         }
         state = .Notifying
     }
@@ -721,7 +742,14 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         if let error {
             logger.error("Characteristic update error: \(error.localizedDescription)")
         } else {
-            if characteristic.uuid == notifyCharacteristicUUID, let value = characteristic.value {
+            // gen2 Libre 2 sensors deliver the challenge/session-info handshake on
+            // the *write* characteristic (F001) and the 46-byte glucose packets on
+            // the notify characteristic (F002); gen1 only ever notifies on F002
+            // (its write characteristic has no notifications enabled, so it never
+            // produces values here). The gen2 handler demultiplexes by message
+            // length, so values from both characteristics route to the same place.
+            if let value = characteristic.value,
+               characteristic.uuid == notifyCharacteristicUUID || characteristic.uuid == writeCharachteristicUUID {
                 if self.activePlugin == nil {
                     logger.error("Characteristic update error: activeplugin was nil")
                 }
