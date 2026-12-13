@@ -449,6 +449,27 @@ final class Libre2Gen2RootKeysTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: Libre2Gen2RootKeys.cacheURL), Self.payload)
     }
 
+    /// At least two of the shipped gateways must serve the payload, so one being down doesn't stop pairing.
+    func testAtLeastTwoShippedGatewaysServeThePinnedPayload() async throws {
+        XCTAssertGreaterThanOrEqual(savedGateways.count, 2)
+        var working = [String]()
+        for gateway in savedGateways {
+            guard let url = URL(string: "\(gateway)/\(savedTransaction)") else { continue }
+            for attempt in 1...2 {
+                do {
+                    let data = try await savedFetch(url)
+                    XCTAssertEqual(Self.digest(data), savedDigest, "\(gateway) served different bytes")
+                    working.append(gateway)
+                    break
+                } catch is URLError {
+                    if attempt == 1 { try await Task.sleep(nanoseconds: 2_000_000_000) }
+                }
+            }
+        }
+        if working.isEmpty { throw XCTSkip("no gateway could be reached (offline?)") }
+        XCTAssertGreaterThanOrEqual(working.count, 2, "only \(working) served the payload")
+    }
+
     func testCacheFailureStillLeavesTheKeysInstalled() async throws {
         // A regular file where the cache directory should be: neither the directory nor the file can be written.
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
