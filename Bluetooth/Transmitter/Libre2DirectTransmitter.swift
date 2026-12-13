@@ -12,6 +12,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
 
     func reset() {
         rxBuffer.resetAllBytes()
+        gen2?.reset()
     }
 
     class var manufacturerer: String {
@@ -46,6 +47,31 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
     private var sensorData: SensorData?
     private var metadata: LibreTransmitterMetadata?
 
+    // MARK: Gen2 routing
+    //
+    // Gen2 sensors share this class (same service/characteristics/name). When
+    // the paired sensor is gen2, everything BLE goes through Libre2Gen2Connection
+    // instead of the gen1 unlock-then-decrypt path below; only the decoded
+    // payload comes back here (emit).
+    //
+    // Routing follows what the sensor is, not whether it has credentials: a gen2
+    // sensor without them must never fall back to the gen1 unlock.
+    //
+    // Taken from the paired sensor at the start of each connection, so a sensor
+    // paired since this object was created is never handled with the previous
+    // sensor's credentials.
+    private var gen2: Libre2Gen2Connection?
+
+    private func refreshGen2Sensor() {
+        guard let sensor = UserDefaults.standard.preSelectedSensor, sensor.securityGeneration == 2 else {
+            gen2 = nil
+            return
+        }
+        if gen2?.isFor(sensor) != true {
+            gen2 = Libre2Gen2Connection(sensor: sensor, delegate: delegate)
+        }
+    }
+
     class func canSupportPeripheral(_ peripheral: PeripheralProtocol) -> Bool {
         // name can be one of the following formats:
         // <description>: example
@@ -77,6 +103,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
     required init(delegate: LibreTransmitterDelegate, advertisementData: [String: Any]?) {
         // advertisementData is unknown for the miaomiao
         self.delegate = delegate
+        refreshGen2Sensor()
     }
 
     func requestData(writeCharacteristics: CBCharacteristic, peripheral: CBPeripheral) {
@@ -84,6 +111,14 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
     }
 
     func updateValueForNotifyCharacteristics(_ value: Data, peripheral: CBPeripheral, writeCharacteristic: CBCharacteristic?) {
+        if let gen2 {
+            if let payload = gen2.receive(value, peripheral: peripheral, writeCharacteristic: writeCharacteristic),
+               let sensor = UserDefaults.standard.preSelectedSensor {
+                emit(decryptedBLE: payload, sensor: sensor)
+            }
+            return
+        }
+
         // A packet arrives as 20 + 20 + 6 bytes within milliseconds, and packets come a
         // minute apart. Bytes still here from seconds ago are an incomplete packet: left
         // in the buffer, they would misalign every later packet.
@@ -95,7 +130,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
         rxBuffer.append(value)
 
         logger.debug("libre2 direct Appended value with length  \(String(describing: value.count)), buffer length is: \(String(describing: self.rxBuffer.count))")
-        
+
         delegate?.libreDeviceLogMessage(payload: "libre2direct received value: \(value.toDebugString())", type: .receive)
 
         if rxBuffer.count == expectedBufferSize {
@@ -105,6 +140,13 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
     }
 
     func didDiscoverWriteCharacteristics(_ peripheral: CBPeripheral, writeCharacteristics: CBCharacteristic) {
+        refreshGen2Sensor()
+
+        if let gen2 {
+            // Gen2 uses a challenge/response handshake, not the gen1 streaming unlock
+            gen2.didDiscoverWriteCharacteristic(peripheral, writeCharacteristics)
+            return
+        }
 
         guard let unlock = unlock() else {
             logger.debug("Cannot unlock sensor, aborting")
@@ -119,11 +161,21 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
     }
 
     func didDiscoverNotificationCharacteristic(_ peripheral: CBPeripheral, notifyCharacteristic: CBCharacteristic) {
+        refreshGen2Sensor()
+
+        if let gen2 {
+            gen2.didDiscoverNotificationCharacteristic(notifyCharacteristic)
+            return
+        }
 
         logger.debug("libre2: saving notifyCharacteristic")
         // peripheral.setNotifyValue(true, for: notifyCharacteristic)
         logger.debug("libre2 setting notify while discovering : \(String(describing: notifyCharacteristic.debugDescription))")
         peripheral.setNotifyValue(true, for: notifyCharacteristic)
+    }
+
+    func didUpdateNotificationState(_ peripheral: CBPeripheral, characteristic: CBCharacteristic) {
+        gen2?.didUpdateNotificationState(peripheral, characteristic: characteristic)
     }
 
     private func unlock() -> Data? {
@@ -161,14 +213,28 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
 
         do {
             let decryptedBLE = Data(try Libre2.decryptBLE(id: [UInt8](sensor.uuid), data: [UInt8](rxBuffer)))
+            emit(decryptedBLE: decryptedBLE, sensor: sensor)
+        } catch {
+
+        }
+
+        reset()
+
+    }
+
+    /// Shared tail for both generations: parse a 44-byte decrypted BLE payload,
+    /// verify its CRC, build metadata, merge buffered trends, and notify the
+    /// delegate. Gen1 reaches here after `Libre2.decryptBLE`; gen2 after
+    /// Libre2Gen2Connection has already decrypted and CRC-checked the packet.
+    private func emit(decryptedBLE: Data, sensor: Sensor) {
             var sensorUpdate = Libre2.parseBLEData(decryptedBLE)
- 
+
 
             guard sensorUpdate.crcVerified else {
                 delegate?.libreSensorDidUpdate(with: .checksumValidationError)
                 return
             }
-            
+
 
             metadata = LibreTransmitterMetadata(hardware: nil, firmware: nil, battery: 100,
                                                 name: Self.shortTransmitterName,
@@ -211,13 +277,6 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
             delegate?.libreSensorDidUpdate(with: sensorUpdate, and: metadata!)
 
             print("libre2 got sensorupdate: \(String(describing: sensorUpdate))")
-
-        } catch {
-
-        }
-
-        reset()
-
     }
 
 }

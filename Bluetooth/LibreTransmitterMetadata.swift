@@ -46,9 +46,24 @@ public struct LibreTransmitterMetadata: CustomStringConvertible {
         guard let patchInfo else { return nil }
         return SensorType(patchInfo: patchInfo)
     }
+
+    public func sensorRegion() -> SensorRegion? {
+        guard let patchInfo else { return nil }
+        return SensorRegion(patchInfo: patchInfo)
+    }
 }
 
 extension String {
+    /// Twelve hex digits as a MAC address, "AABBCCDDEEFF" as "AA:BB:CC:DD:EE:FF". Anything else,
+    /// including an address that already has separators, is returned unchanged.
+    var formattedMacAddress: String {
+        guard count == 12, allSatisfy(\.isHexDigit) else {
+            return self
+        }
+        let digits = Array(uppercased())
+        return stride(from: 0, to: 12, by: 2).map { String(digits[$0...$0 + 1]) }.joined(separator: ":")
+    }
+
     // https://stackoverflow.com/questions/39677330/how-does-string-substring-work-in-swift
     // usage
     // let s = "hello"
@@ -76,6 +91,32 @@ extension String {
     }
 }
 
+/// The region a sensor was made for, from byte 3 of its patch info.
+public enum SensorRegion: Int, CustomStringConvertible {
+    case european           = 1
+    case usa                = 2
+    case australianCanadian = 4
+    case easternRestOfWorld = 8
+
+    /// `nil` for a 24-byte patch info (Libre 3 and later lay it out differently), a short one,
+    /// or a region byte that isn't one of the known values.
+    public init?(patchInfo: Data) {
+        guard patchInfo.count >= 4, patchInfo.count != 24 else {
+            return nil
+        }
+        self.init(rawValue: Int(patchInfo[3]))
+    }
+
+    public var description: String {
+        switch self {
+        case .european:           return "European"
+        case .usa:                return "USA"
+        case .australianCanadian: return "Australia / Canada"
+        case .easternRestOfWorld: return "Eastern / rest of world"
+        }
+    }
+}
+
 public enum SensorFamily: Int, CustomStringConvertible {
     case libre      = 0
     case librePro   = 1
@@ -99,6 +140,7 @@ public enum SensorType: String, CustomStringConvertible {
     case libre2       = "Libre 2"
     case libre2US     = "Libre 2 US"
     case libre2CA     = "Libre 2 CA"
+    case libre2Gen2   = "Libre 2 Gen 2"
     case libreSense   = "Libre Sense"
     case libre3       = "Libre 3"
     case dexcomOne    = "Dexcom ONE"
@@ -106,22 +148,32 @@ public enum SensorType: String, CustomStringConvertible {
     case unknown      = "Libre"
 
     public init(patchInfo: Data) {
+        // Every first-generation Libre 2 (family 3, security version below 9) is decrypted the
+        // same way, whatever its first byte or region, so it is read from byte 2 alone. Pairing
+        // checks the decrypted FRAM's CRCs, which would catch a batch that needs something else.
+        if patchInfo.count != 24 && Self.isFirstGenerationLibre2(patchInfo) {
+            self = .libre2
+            return
+        }
+        // A generation 2 Libre 2 (family 3, security version 9 or more) pairs through Libre2Gen2
+        // and must not be decrypted as a first-generation one. Whatever its first byte or
+        // region, it is a Gen 2; the region byte only names the US and CA ones.
+        if patchInfo.count != 24 && Self.isGeneration2Libre2(patchInfo) {
+            self = patchInfo[3] == 0x02 ? .libre2US : patchInfo[3] == 0x04 ? .libre2CA : .libre2Gen2
+            return
+        }
         switch patchInfo[0] {
         case 0xDF, 0xA2: self = .libre1
         case 0xE5, 0xE6: self = .libreUS14day
         case 0x70: self = .libreProH
-        // 0x84: EU sensors with serials starting with 303 (patch info 84 0E 30 01 ..),
-        // still Libre 2 (family 3), security version 0, EU region.
-        // A generation 2 sensor can share a first byte with these (7F 0E 3A 04 ..),
-        // but needs a decryption we don't have
-        case 0xC5, 0x9D, 0xC6, 0x7F, 0x84: self = Self.isGeneration2Libre2(patchInfo) ? .unknown : .libre2
+        case 0xC5, 0x9D, 0xC6, 0x7F, 0x84: self = .libre2
         case 0x76: self = patchInfo[3] == 0x02 ? .libre2US : patchInfo[3] == 0x04 ? .libre2CA : patchInfo[2] >> 4 == 7 ? .libreSense : .unknown
         default:
             if patchInfo.count == 24 {
                 self = .libre3
-            } else if Self.isFirstGenerationLibre2EU(patchInfo) {
-                // A first byte from a batch not listed above: the rest still says Libre 2 EU
-                self = .libre2
+            } else if patchInfo.count >= 4 && patchInfo[2] >> 4 == 7 {
+                // Libre Sense (family 7), whatever its first byte
+                self = .libreSense
             } else {
                 self = .unknown
             }
@@ -136,15 +188,13 @@ public enum SensorType: String, CustomStringConvertible {
         return patchInfo[2] >> 4 == 3 && patchInfo[2] & 0x0F >= 9
     }
 
-    /// Libre 2 family (3) with a security version below generation 2's (9), in the EU region (1).
-    /// Patch info can be 6 or 8 bytes; only bytes 2 and 3 are read.
-    static func isFirstGenerationLibre2EU(_ patchInfo: Data) -> Bool {
+    /// Libre 2 family (3) with a first-generation security version (below 9), in any region.
+    /// Patch info can be 6 or 8 bytes; only byte 2 is read.
+    static func isFirstGenerationLibre2(_ patchInfo: Data) -> Bool {
         guard patchInfo.count >= 4 else {
             return false
         }
-        let family = patchInfo[2] >> 4
-        let securityVersion = patchInfo[2] & 0x0F
-        return family == 3 && securityVersion < 9 && patchInfo[3] == 0x01
+        return patchInfo[2] >> 4 == 3 && patchInfo[2] & 0x0F < 9
     }
 
     public var description: String { self.rawValue }

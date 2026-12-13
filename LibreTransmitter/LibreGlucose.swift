@@ -70,8 +70,10 @@ extension LibreGlucose: GlucoseValue {
         timestamp
     }
 
+    /// Whole mg/dL, as the official reader shows and as Loop and Nightscout store. Trends and
+    /// smoothing keep using `glucoseDouble`.
     public var quantity: LoopQuantity {
-        .init(unit: .milligramsPerDeciliter, doubleValue: glucoseDouble)
+        .init(unit: .milligramsPerDeciliter, doubleValue: glucoseDouble.rounded())
     }
 }
 

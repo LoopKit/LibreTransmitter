@@ -182,10 +182,14 @@ struct SettingsView: View {
                 // However, some transmitters, such as the bubble, provide their own mac address as part of its advertisement info
                 // which we extract and put herer
                 if !transmitterInfo.transmitterMacAddress.isEmpty {
-                    SettingsItem(title: "Mac", detail: $transmitterInfo.transmitterMacAddress )
+                    SettingsItem(title: "MAC address", detail: $transmitterInfo.transmitterMacAddress )
                 }
                 
                 SettingsItem(title: "Sensor Type", detail: $transmitterInfo.sensorType )
+
+                if !transmitterInfo.sensorRegion.isEmpty {
+                    SettingsItem(title: "Sensor Region", detail: $transmitterInfo.sensorRegion )
+                }
                 
                 SettingsItem(title: "Sensor Start", detail: sensorInfo.activatedAtString )
                 SettingsItem(title: "Sensor End", detail: sensorInfo.expiresAtString )
