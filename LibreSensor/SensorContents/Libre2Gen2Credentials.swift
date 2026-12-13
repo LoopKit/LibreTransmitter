@@ -35,7 +35,7 @@ enum Libre2Gen2RootKeys {
     /// Arweave data item that holds the payload. While empty, loading fails closed.
     nonisolated(unsafe) static var transactionID = "N_77okRUfcI3lHxWJ0B3Zu1f5HMXTdIyl4TlvQ27xD8"
     /// Any gateway is safe: a payload whose digest doesn't match is rejected.
-    nonisolated(unsafe) static var gateways = ["https://arweave.net", "https://ardrive.net"]
+    nonisolated(unsafe) static var gateways = ["https://arweave.net", "https://vilenarios.com", "https://ardrive.net"]
     nonisolated(unsafe) static var expectedPayloadSHA256 = "ff4cb20f77a1e37346996a6a6b2f059f1a7c3bcebab9aa0acf499c24ed000c5b"
     nonisolated(unsafe) static var fetch: @Sendable (URL) async throws -> Data = { url in
         var request = URLRequest(url: url)
