@@ -87,5 +87,11 @@ public class SensorPairingInfo: ObservableObject, Codable {
 public protocol SensorPairingProtocol: AnyObject {
     var onCancel: (() -> Void)? { get set }
     var publisher: AnyPublisher<SensorPairingInfo, Never> { get }
+    /// Errors raised while the scan is running, after `pairSensor()` has returned.
+    var errorPublisher: AnyPublisher<Error, Never> { get }
     func pairSensor() throws
+}
+
+public extension SensorPairingProtocol {
+    var errorPublisher: AnyPublisher<Error, Never> { Empty().eraseToAnyPublisher() }
 }

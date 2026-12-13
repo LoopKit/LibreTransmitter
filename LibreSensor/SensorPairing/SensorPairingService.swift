@@ -44,7 +44,7 @@ extension PairingError: LocalizedError {
         case .gen2CredentialsUnavailable:
             return LocalizedString("Could not read streaming credentials from this sensor", comment: "error description for PairingError.gen2CredentialsUnavailable")
         case .gen2KeysUnavailable:
-            return LocalizedString("Could not load the keys needed for Libre 2 Gen 2 sensors", comment: "error description for PairingError.gen2KeysUnavailable")
+            return LocalizedString("Libre 2 Gen 2 keys not downloaded", comment: "error description for PairingError.gen2KeysUnavailable")
         case .gen2KeysRejected:
             return LocalizedString("The downloaded Libre 2 Gen 2 keys failed their integrity check", comment: "error description for PairingError.gen2KeysRejected")
         case .readInterrupted:
@@ -59,7 +59,7 @@ extension PairingError: LocalizedError {
         case .gen2CredentialsUnavailable:
             return LocalizedString("This sensor uses a newer security generation that is not fully supported yet", comment: "Recovery suggestion for PairingError.gen2CredentialsUnavailable")
         case .gen2KeysUnavailable:
-            return LocalizedString("The keys are downloaded once, so connect to the internet and try again", comment: "Recovery suggestion for PairingError.gen2KeysUnavailable")
+            return LocalizedString("This phone needs to download the Libre 2 Gen 2 keys once before it can pair this sensor. Connect to Wi-Fi or cellular data and scan again. Your sensor is not affected.", comment: "Recovery suggestion for PairingError.gen2KeysUnavailable")
         case .gen2KeysRejected:
             return LocalizedString("Nothing was installed. Try again on a different network, and report it if it keeps failing", comment: "Recovery suggestion for PairingError.gen2KeysRejected")
         case .readInterrupted:
