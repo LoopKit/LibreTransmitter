@@ -787,7 +787,7 @@ extension LibreTransmitterProxyManager {
 
     var device: HKDevice? {
         HKDevice(
-            name: "MiaomiaoClient",
+            name: "LibreTransmitter",
             manufacturer: manufacturer,
             model: nil, // latestSpikeCollector,
             hardwareVersion: self.metadata?.hardware,
