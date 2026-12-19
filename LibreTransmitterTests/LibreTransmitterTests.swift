@@ -165,6 +165,69 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45, state: .starting), .warmup)
     }
 
+    func testManagerStateIsRestoredFromRawState() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let state = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: activatedAt + .days(14),
+                                         sensorMaxMinutesWearTime: 20_160, latestReadingDate: activatedAt + .days(2))
+        XCTAssertEqual(LibreCGMManagerState(rawValue: state.rawValue), state)
+        XCTAssertEqual(LibreCGMManagerState(rawValue: [:]), LibreCGMManagerState())
+
+        let manager = LibreTransmitterManagerV3(rawState: state.rawValue)
+        XCTAssertEqual(manager.map { LibreCGMManagerState(rawValue: $0.rawState) }, state)
+        XCTAssertEqual(LibreCGMManagerState(rawValue: LibreTransmitterManagerV3().rawState), LibreCGMManagerState(),
+                       "a newly set up manager starts without sensor details")
+    }
+
+    func testSensorTimesChangeOnlyBeyondMinuteRounding() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let state = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: activatedAt + .days(14), sensorMaxMinutesWearTime: 20_160)
+        var sameSensor = state
+        sameSensor.activatedAt = activatedAt + 59
+        sameSensor.expiresAt = activatedAt + .days(14) - 61
+        sameSensor.latestReadingDate = activatedAt + .days(1)
+        XCTAssertFalse(sameSensor.hasDifferentSensorTimes(than: state))
+
+        var newSensor = state
+        newSensor.activatedAt = activatedAt + .days(1)
+        XCTAssertTrue(newSensor.hasDifferentSensorTimes(than: state))
+        var newWearLimit = state
+        newWearLimit.sensorMaxMinutesWearTime = 21_600
+        XCTAssertTrue(newWearLimit.hasDifferentSensorTimes(than: state))
+        XCTAssertTrue(LibreCGMManagerState().hasDifferentSensorTimes(than: state))
+    }
+
+    // After a relaunch, before the first Bluetooth reading, the HUD status comes from the persisted state
+    private func hudStatusAfterRelaunch(_ saved: LibreCGMManagerState, now: Date) -> SensorHUDStatus? {
+        let restored = LibreCGMManagerState(rawValue: saved.rawValue)
+        return LibreTransmitterManagerV3.sensorHUDStatus(
+            now: now, isPaired: true, sensorState: nil, sensorNotDetected: false,
+            activatedAt: restored.activatedAt, expiresAt: restored.expiresAt,
+            maxWearMinutes: restored.sensorMaxMinutesWearTime, lastReadingDate: restored.latestReadingDate)
+    }
+
+    func testHUDStatusAfterRelaunchPastExpiryIsExpiredNotSignalLoss() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let expiresAt = activatedAt + .days(14)
+        let saved = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: expiresAt, sensorMaxMinutesWearTime: 20_160,
+                                         latestReadingDate: expiresAt - .minutes(3))
+        XCTAssertEqual(hudStatusAfterRelaunch(saved, now: expiresAt + .hours(2)), .expired)
+        XCTAssertEqual(hudStatusAfterRelaunch(saved, now: expiresAt), .expired)
+        XCTAssertNil(hudStatusAfterRelaunch(saved, now: expiresAt - .minutes(1)))
+    }
+
+    func testHUDStatusAfterRelaunch() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let warming = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: activatedAt + .days(14), sensorMaxMinutesWearTime: 20_160)
+        XCTAssertEqual(hudStatusAfterRelaunch(warming, now: activatedAt + .minutes(20)), .warmup)
+        // No reading since pairing: no signal loss
+        XCTAssertNil(hudStatusAfterRelaunch(warming, now: activatedAt + .hours(5)))
+
+        var running = warming
+        running.latestReadingDate = activatedAt + .days(3)
+        XCTAssertNil(hudStatusAfterRelaunch(running, now: activatedAt + .days(3) + .minutes(4)))
+        XCTAssertEqual(hudStatusAfterRelaunch(running, now: activatedAt + .days(3) + .minutes(30)), .signalLoss)
+    }
+
     override func setUp() {
         super.setUp()
         // Put setup code here. This method is called before the invocation of each test method in the class.

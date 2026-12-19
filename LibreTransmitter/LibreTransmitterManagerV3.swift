@@ -23,6 +23,53 @@ public enum SensorHUDStatus: Equatable {
     case signalLoss
 }
 
+/// The sensor details Loop persists for the manager (its `rawState`), so the HUD status is known
+/// after a relaunch before the first reading. Loop drops them when the CGM manager is deleted.
+struct LibreCGMManagerState: RawRepresentable, Equatable {
+    typealias RawValue = CGMManager.RawStateValue
+
+    var activatedAt: Date?
+    var expiresAt: Date?
+    var sensorMaxMinutesWearTime: Int = 0
+    /// The newest reading's date, nil until the first reading after pairing
+    var latestReadingDate: Date?
+
+    init(activatedAt: Date? = nil, expiresAt: Date? = nil, sensorMaxMinutesWearTime: Int = 0, latestReadingDate: Date? = nil) {
+        self.activatedAt = activatedAt
+        self.expiresAt = expiresAt
+        self.sensorMaxMinutesWearTime = sensorMaxMinutesWearTime
+        self.latestReadingDate = latestReadingDate
+    }
+
+    init(rawValue: RawValue) {
+        activatedAt = rawValue["activatedAt"] as? Date
+        expiresAt = rawValue["expiresAt"] as? Date
+        sensorMaxMinutesWearTime = rawValue["sensorMaxMinutesWearTime"] as? Int ?? 0
+        latestReadingDate = rawValue["latestReadingDate"] as? Date
+    }
+
+    var rawValue: RawValue {
+        var rawValue: RawValue = ["sensorMaxMinutesWearTime": sensorMaxMinutesWearTime]
+        rawValue["activatedAt"] = activatedAt
+        rawValue["expiresAt"] = expiresAt
+        rawValue["latestReadingDate"] = latestReadingDate
+        return rawValue
+    }
+
+    /// Whether the wear limit differs, or a sensor date by more than 2 minutes: computed from whole
+    /// minutes of sensor age, the dates move up to a minute between readings of the same sensor.
+    func hasDifferentSensorTimes(than other: LibreCGMManagerState) -> Bool {
+        func differ(_ lhs: Date?, _ rhs: Date?) -> Bool {
+            guard let lhs, let rhs else {
+                return (lhs == nil) != (rhs == nil)
+            }
+            return abs(lhs.timeIntervalSince(rhs)) > .minutes(2)
+        }
+        return differ(activatedAt, other.activatedAt) || differ(expiresAt, other.expiresAt)
+            || sensorMaxMinutesWearTime != other.sensorMaxMinutesWearTime
+    }
+}
+
 open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     public var inSignalLoss: Bool {
         sensorHUDStatus == .signalLoss
@@ -37,6 +84,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     let lastSensorState = Locked<SensorState?>(nil)
     /// Whether the transmitter last reported that it found no sensor
     let sensorNotDetected = Locked(false)
+    let managerState = Locked(LibreCGMManagerState())
 
     public var isInoperable: Bool {
         cgmManagerStatus.isInoperable
@@ -168,7 +216,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         logDeviceCommunication("New sensor \(sensorId) discovered, activated at \(activatedAt)", type: .connection)
         
         logger.debug("\(#function) sensorchange detected")
-            
+        clearSensorTimes()
+
         let event = Self.sensorStartEvent(sensorId: sensorId, activatedAt: activatedAt, maxWearMinutes: maxWearMinutes)
 
         delegate.notify { delegate in
@@ -234,7 +283,11 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
                 self.glucoseDisplay = nil
             }
         }
-
+        didSet {
+            if let latestBackfill {
+                updateManagerState { $0.latestReadingDate = latestBackfill.startDate }
+            }
+        }
     }
 
     public let pluginIdentifier: String = "LibreTransmitterManagerV3"
@@ -242,12 +295,13 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     public required convenience init?(rawState: CGMManager.RawStateValue) {
 
         self.init()
+        managerState.value = LibreCGMManagerState(rawValue: rawState)
         logger.debug("LibreTransmitterManager  has run init from rawstate")
-        
+
     }
 
     public var rawState: CGMManager.RawStateValue {
-        [:]
+        managerState.value.rawValue
     }
 
     open var localizedTitle: String { "FreeStyle Libre 1 / 2 / 2+" }
@@ -289,6 +343,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         glucoseInfoObservable = GlucoseInfo()
         lastSensorState.value = nil
         sensorNotDetected.value = false
+        updateManagerState { $0 = LibreCGMManagerState() }
         updateSensorStatus()
 
     }
@@ -398,14 +453,52 @@ extension LibreTransmitterManagerV3 {
     }
 
     public var sensorHUDStatus: SensorHUDStatus? {
-        Self.sensorHUDStatus(now: Date(),
-                             isPaired: isDeviceSelected,
-                             sensorState: lastSensorState.value,
-                             sensorNotDetected: sensorNotDetected.value,
-                             activatedAt: sensorInfoObservable.activatedAt,
-                             expiresAt: sensorInfoObservable.expiresAt,
-                             maxWearMinutes: sensorInfoObservable.sensorMaxMinutesWearTime,
-                             lastReadingDate: latestBackfill?.startDate)
+        let state = managerState.value
+        return Self.sensorHUDStatus(now: Date(),
+                                    isPaired: isDeviceSelected,
+                                    sensorState: lastSensorState.value,
+                                    sensorNotDetected: sensorNotDetected.value,
+                                    activatedAt: state.activatedAt,
+                                    expiresAt: state.expiresAt,
+                                    maxWearMinutes: state.sensorMaxMinutesWearTime,
+                                    lastReadingDate: state.latestReadingDate)
+    }
+
+    /// Applies `change` to the persisted state, telling Loop to save it when it changed
+    func updateManagerState(_ change: (inout LibreCGMManagerState) -> Void) {
+        var changed = false
+        managerState.mutate { state in
+            let old = state
+            change(&state)
+            changed = state != old
+        }
+        if changed {
+            delegate.notify { delegate in
+                await delegate?.cgmManagerDidUpdateState(self)
+            }
+        }
+    }
+
+    /// Forgets the previous sensor's dates and wear limit
+    func clearSensorTimes() {
+        updateManagerState { state in
+            state.activatedAt = nil
+            state.expiresAt = nil
+            state.sensorMaxMinutesWearTime = 0
+        }
+    }
+
+    /// Persists the sensor's dates and wear limit when they changed, see `hasDifferentSensorTimes(than:)`
+    func updateSensorTimes(activatedAt: Date?, expiresAt: Date?, maxWearMinutes: Int) {
+        updateManagerState { state in
+            var new = state
+            new.activatedAt = activatedAt
+            new.expiresAt = expiresAt
+            new.sensorMaxMinutesWearTime = maxWearMinutes
+            if new.hasDifferentSensorTimes(than: state) {
+                state = new
+            }
+        }
     }
 
     /// Records the state of a sensor the transmitter found (nil when unknown) and updates the HUD
@@ -530,6 +623,9 @@ extension LibreTransmitterManagerV3 {
                 
                 self.sensorInfoObservable.sensorMinutesSinceStart = sensorData.minutesSinceStart
                 self.sensorInfoObservable.sensorMaxMinutesWearTime = sensorData.maxMinutesWearTime
+                self.updateSensorTimes(activatedAt: self.sensorInfoObservable.activatedAt,
+                                       expiresAt: self.sensorInfoObservable.expiresAt,
+                                       maxWearMinutes: sensorData.maxMinutesWearTime)
 
                 self.sensorInfoObservable.sensorState = sensorData.state.description
                 self.sensorInfoObservable.sensorSerial = sensorData.serialNumber
@@ -589,6 +685,9 @@ extension LibreTransmitterManagerV3 {
                 }
                 
                 self.sensorInfoObservable.sensorMaxMinutesWearTime = maxMinutesWearTime
+                self.updateSensorTimes(activatedAt: self.sensorInfoObservable.activatedAt,
+                                       expiresAt: self.sensorInfoObservable.expiresAt,
+                                       maxWearMinutes: maxMinutesWearTime)
 
                 self.sensorInfoObservable.sensorAge = humanReadableSensorAge
                 self.sensorInfoObservable.sensorAgeLeft = humanReadableTimeLeft

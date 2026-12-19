@@ -257,6 +257,7 @@ extension LibreTransmitterManagerV3 {
             //we can't be sure of the activation datetime for the new sensor here
             logger.debug("New libresensor detected")
             NotificationHelper.sendSensorChangeNotificationIfNeeded()
+            clearSensorTimes()
             recordSensorState(nil)
         case .noSensor:
             logger.debug("No libresensor detected")
