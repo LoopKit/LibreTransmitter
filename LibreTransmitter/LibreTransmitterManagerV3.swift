@@ -676,7 +676,7 @@ extension LibreTransmitterManagerV3 {
                 }
                 
                 self.sensorInfoObservable.sensorMinutesLeft = minutesLeft
-                self.sensorInfoObservable.sensorMinutesSinceStart = minutesLeft
+                self.sensorInfoObservable.sensorMinutesSinceStart = minutesSinceStart
                 
                 self.sensorInfoObservable.activatedAt = now - TimeInterval(minutes: Double(minutesSinceStart))
                 
