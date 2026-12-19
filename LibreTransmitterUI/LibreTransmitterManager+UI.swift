@@ -25,10 +25,19 @@ struct LibreDeviceStatusHighlight: DeviceStatusHighlight, Equatable {
     var state: DeviceStatusHighlightState
 }
 
+struct LibreDeviceStatusBadge: DeviceStatusBadge {
+    var image: UIImage?
+
+    var state: DeviceStatusBadgeState
+}
+
 extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
 
     public var cgmStatusBadge: DeviceStatusBadge? {
-        nil
+        guard sensorHUDStatus == .expired else {
+            return nil
+        }
+        return LibreDeviceStatusBadge(image: UIImage(systemName: "exclamationmark.triangle.fill"), state: .critical)
     }
 
     public static func setupViewController(bluetoothProvider: BluetoothProvider, displayGlucosePreference: DisplayGlucosePreference, colorPalette: LoopUIColorPalette, allowDebugFeatures: Bool, prefersToSkipUserInteraction: Bool) -> SetupUIResult<CGMManagerViewController, CGMManagerUI>
@@ -105,10 +114,20 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
 
     public var cgmStatusHighlight: DeviceStatusHighlight? {
         switch sensorHUDStatus {
+        case .failed:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Replace\nSensor", comment: "Libre status highlight text for a failed sensor"),
+                imageName: "exclamationmark.circle.fill",
+                state: .critical)
         case .expired:
             return LibreDeviceStatusHighlight(
                 localizedMessage: LocalizedString("Sensor\nExpired", comment: "Libre status highlight text for sensor expired"),
                 imageName: "clock",
+                state: .critical)
+        case .notDetected:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nNot Detected", comment: "Libre status highlight text for a sensor the transmitter does not find"),
+                imageName: "exclamationmark.circle.fill",
                 state: .critical)
         case .warmup:
             return LibreDeviceStatusHighlight(

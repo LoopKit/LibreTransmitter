@@ -80,11 +80,14 @@ class LibreTransmitterTests: XCTestCase {
     }
 
     private func hudStatus(minutesSinceStart: Double?, minutesLeft: Double?, maxWearMinutes: Int = 20_160,
-                           minutesSinceReading: Double?, isPaired: Bool = true) -> SensorHUDStatus? {
+                           minutesSinceReading: Double?, state: SensorState? = nil, notDetected: Bool = false,
+                           isPaired: Bool = true) -> SensorHUDStatus? {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         return LibreTransmitterManagerV3.sensorHUDStatus(
             now: now,
             isPaired: isPaired,
+            sensorState: state,
+            sensorNotDetected: notDetected,
             activatedAt: minutesSinceStart.map { now.addingTimeInterval(-60 * $0) },
             expiresAt: minutesLeft.map { now.addingTimeInterval(60 * $0) },
             maxWearMinutes: maxWearMinutes,
@@ -93,21 +96,38 @@ class LibreTransmitterTests: XCTestCase {
 
     func testHUDStatusWhileReadingsArrive() {
         XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 1))
-        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 12))
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 6))
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 1, state: .ready))
         XCTAssertNil(hudStatus(minutesSinceStart: nil, minutesLeft: nil, minutesSinceReading: nil), "nothing known yet")
     }
 
-    func testHUDStatusSignalLossAfterTwelveMinutesWithoutReading() {
-        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 12.1), .signalLoss)
+    func testHUDStatusSignalLossAfterSixMinutesWithoutReading() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 6.1), .signalLoss)
         XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 600), .signalLoss)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 10, state: .ready), .signalLoss)
         // Sensor details not known yet (after a relaunch): stale data is still signal loss
         XCTAssertEqual(hudStatus(minutesSinceStart: nil, minutesLeft: nil, minutesSinceReading: 30), .signalLoss)
         XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 30, isPaired: false))
     }
 
-    func testHUDStatusWarmupForTheFirstHour() {
+    func testHUDStatusNoSignalLossBeforeTheFirstReading() {
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: nil))
+        XCTAssertNil(hudStatus(minutesSinceStart: nil, minutesLeft: nil, minutesSinceReading: nil, state: .ready))
+    }
+
+    func testHUDStatusWarmupFromTheSensorsState() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: nil, state: .starting), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 0, minutesLeft: 20_160, minutesSinceReading: nil, state: .notYetStarted), .warmup)
+        // The sensor's state wins over the one-hour window either way
+        XCTAssertEqual(hudStatus(minutesSinceStart: 75, minutesLeft: 20_085, minutesSinceReading: 45, state: .starting), .warmup)
+        XCTAssertNil(hudStatus(minutesSinceStart: 50, minutesLeft: 20_110, minutesSinceReading: 1, state: .ready))
+        XCTAssertEqual(hudStatus(minutesSinceStart: 50, minutesLeft: 20_110, minutesSinceReading: 45, state: .ready), .signalLoss)
+    }
+
+    func testHUDStatusWarmupForTheFirstHourWhenTheStateIsUnknown() {
         XCTAssertEqual(hudStatus(minutesSinceStart: 0, minutesLeft: 20_160, minutesSinceReading: nil), .warmup)
         XCTAssertEqual(hudStatus(minutesSinceStart: 59.9, minutesLeft: 20_100, minutesSinceReading: nil), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 59.9, minutesLeft: 20_100, minutesSinceReading: nil, state: .unknown), .warmup)
         XCTAssertNil(hudStatus(minutesSinceStart: 60, minutesLeft: 20_100, minutesSinceReading: 1))
         // A warming sensor gives no readings: not signal loss, even with the previous sensor's old reading
         XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45), .warmup)
@@ -119,9 +139,30 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(hudStatus(minutesSinceStart: 20_160, minutesLeft: 0, minutesSinceReading: 1), .expired)
         // Expired comes before signal loss: an expired sensor stops sending readings
         XCTAssertEqual(hudStatus(minutesSinceStart: 20_400, minutesLeft: -240, minutesSinceReading: 240), .expired)
-        // An unknown wear limit (0) never expires the sensor
+        // An unknown wear limit (0) never expires the sensor by date
         XCTAssertNil(hudStatus(minutesSinceStart: 20_400, minutesLeft: -20_400, maxWearMinutes: 0, minutesSinceReading: 1))
         XCTAssertNil(hudStatus(minutesSinceStart: 20_400, minutesLeft: 10, minutesSinceReading: 1, isPaired: false))
+    }
+
+    func testHUDStatusExpiredFromTheSensorsState() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_100, minutesLeft: 60, minutesSinceReading: 20, state: .expired), .expired)
+        XCTAssertEqual(hudStatus(minutesSinceStart: nil, minutesLeft: nil, maxWearMinutes: 0, minutesSinceReading: nil,
+                                 state: .shutdown), .expired)
+    }
+
+    func testHUDStatusFailedAndNotDetected() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 20, state: .failure), .failed)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 20, notDetected: true), .notDetected)
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 20, state: .failure, isPaired: false))
+    }
+
+    func testHUDStatusPrecedence() {
+        // failed > expired > not detected > warmup > signal loss
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_400, minutesLeft: -240, minutesSinceReading: 240,
+                                 state: .failure, notDetected: true), .failed)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_400, minutesLeft: -240, minutesSinceReading: 240, notDetected: true), .expired)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45, notDetected: true), .notDetected)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45, state: .starting), .warmup)
     }
 
     override func setUp() {

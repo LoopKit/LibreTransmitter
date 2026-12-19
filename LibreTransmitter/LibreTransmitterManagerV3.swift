@@ -16,7 +16,9 @@ import os.log
 
 /// A sensor state shown in Loop's HUD
 public enum SensorHUDStatus: Equatable {
+    case failed
     case expired
+    case notDetected
     case warmup
     case signalLoss
 }
@@ -31,6 +33,10 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     private let reportedSensorStatus = Locked<SensorHUDStatus?>(nil)
     /// Signal loss starts without a reading, so the status is checked every minute too
     private var sensorStatusTimer: AnyCancellable?
+    /// The state byte of the newest sensor data with valid CRCs from a transmitter; nil for Libre 2 direct
+    let lastSensorState = Locked<SensorState?>(nil)
+    /// Whether the transmitter last reported that it found no sensor
+    let sensorNotDetected = Locked(false)
 
     public var isInoperable: Bool {
         cgmManagerStatus.isInoperable
@@ -281,7 +287,10 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         transmitterInfoObservable = TransmitterInfo()
         sensorInfoObservable = SensorInfo()
         glucoseInfoObservable = GlucoseInfo()
-        
+        lastSensorState.value = nil
+        sensorNotDetected.value = false
+        updateSensorStatus()
+
     }
 
     public func disconnect() {
@@ -348,21 +357,38 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 // MARK: - HUD status
 extension LibreTransmitterManagerV3 {
 
-    /// No reading for longer than this means signal loss: two 5-minute readings missed.
-    static let signalLossInterval: TimeInterval = .minutes(12)
+    /// No reading for longer than this means signal loss: one 5-minute reading missed.
+    static let signalLossInterval: TimeInterval = .minutes(6)
 
-    /// The status Loop's HUD shows for a paired sensor, if any: expired before warmup, warmup before
-    /// signal loss (a warming sensor gives no readings). Expiry needs a known wear limit
-    /// (`maxWearMinutes` above 0); `lastReadingDate` is the newest reading's date.
-    static func sensorHUDStatus(now: Date, isPaired: Bool, activatedAt: Date?, expiresAt: Date?,
-                                maxWearMinutes: Int, lastReadingDate: Date?) -> SensorHUDStatus? {
+    /// The status Loop's HUD shows for a paired sensor, if any, in this order: failed, expired, not
+    /// detected, warmup, signal loss. `sensorState` is the sensor's own state, nil when unknown (Libre 2
+    /// direct, or no data yet); warmup then falls back to the first hour after `activatedAt`. Expiry by
+    /// date needs a known wear limit (`maxWearMinutes` above 0). `lastReadingDate` is the newest
+    /// reading's date, nil before the first reading after pairing, so there is no signal loss before it.
+    static func sensorHUDStatus(now: Date, isPaired: Bool, sensorState: SensorState?, sensorNotDetected: Bool,
+                                activatedAt: Date?, expiresAt: Date?, maxWearMinutes: Int,
+                                lastReadingDate: Date?) -> SensorHUDStatus? {
         guard isPaired else {
             return nil
+        }
+        let sensorState = sensorState == .unknown ? nil : sensorState
+        if sensorState == .failure {
+            return .failed
+        }
+        if sensorState == .expired || sensorState == .shutdown {
+            return .expired
         }
         if maxWearMinutes > 0, let expiresAt, expiresAt <= now {
             return .expired
         }
-        if let activatedAt, now.timeIntervalSince(activatedAt) < GlucoseAlgorithm.warmupInterval {
+        if sensorNotDetected {
+            return .notDetected
+        }
+        if let sensorState {
+            if sensorState == .starting || sensorState == .notYetStarted {
+                return .warmup
+            }
+        } else if let activatedAt, now.timeIntervalSince(activatedAt) < GlucoseAlgorithm.warmupInterval {
             return .warmup
         }
         if let lastReadingDate, now.timeIntervalSince(lastReadingDate) > signalLossInterval {
@@ -372,13 +398,27 @@ extension LibreTransmitterManagerV3 {
     }
 
     public var sensorHUDStatus: SensorHUDStatus? {
-        // After a relaunch, before the first reading, the newest glucose Loop has stands in
         Self.sensorHUDStatus(now: Date(),
                              isPaired: isDeviceSelected,
+                             sensorState: lastSensorState.value,
+                             sensorNotDetected: sensorNotDetected.value,
                              activatedAt: sensorInfoObservable.activatedAt,
                              expiresAt: sensorInfoObservable.expiresAt,
                              maxWearMinutes: sensorInfoObservable.sensorMaxMinutesWearTime,
-                             lastReadingDate: latestBackfill?.startDate ?? delegateStartDate.value)
+                             lastReadingDate: latestBackfill?.startDate)
+    }
+
+    /// Records the state of a sensor the transmitter found (nil when unknown) and updates the HUD
+    func recordSensorState(_ state: SensorState?) {
+        lastSensorState.value = state
+        sensorNotDetected.value = false
+        DispatchQueue.main.async { self.updateSensorStatus() }
+    }
+
+    /// Records that the transmitter found no sensor and updates the HUD
+    func recordSensorNotDetected() {
+        sensorNotDetected.value = true
+        DispatchQueue.main.async { self.updateSensorStatus() }
     }
 
     public func addStatusObserver(_ observer: CGMManagerStatusObserver, queue: DispatchQueue) {
