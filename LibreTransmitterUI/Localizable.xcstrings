@@ -11741,6 +11741,10 @@
       "comment" : "Libre status highlight text for a sensor the transmitter does not find",
       "extractionState" : "manual"
     },
+    "Sensor\nNot Started" : {
+      "comment" : "Libre status highlight text for a sensor that has not been activated yet",
+      "extractionState" : "manual"
+    },
     "Sensor\nWarmup" : {
       "comment" : "Libre status highlight text for sensor warmup",
       "extractionState" : "manual"

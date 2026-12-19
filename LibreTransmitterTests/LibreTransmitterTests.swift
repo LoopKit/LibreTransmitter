@@ -117,7 +117,7 @@ class LibreTransmitterTests: XCTestCase {
 
     func testHUDStatusWarmupFromTheSensorsState() {
         XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: nil, state: .starting), .warmup)
-        XCTAssertEqual(hudStatus(minutesSinceStart: 0, minutesLeft: 20_160, minutesSinceReading: nil, state: .notYetStarted), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 0, minutesLeft: 20_160, minutesSinceReading: nil, state: .notYetStarted), .notStarted)
         // The sensor's state wins over the one-hour window either way
         XCTAssertEqual(hudStatus(minutesSinceStart: 75, minutesLeft: 20_085, minutesSinceReading: 45, state: .starting), .warmup)
         XCTAssertNil(hudStatus(minutesSinceStart: 50, minutesLeft: 20_110, minutesSinceReading: 1, state: .ready))

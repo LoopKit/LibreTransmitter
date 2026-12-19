@@ -19,6 +19,7 @@ public enum SensorHUDStatus: Equatable {
     case failed
     case expired
     case notDetected
+    case notStarted
     case warmup
     case signalLoss
 }
@@ -440,7 +441,10 @@ extension LibreTransmitterManagerV3 {
             return .notDetected
         }
         if let sensorState {
-            if sensorState == .starting || sensorState == .notYetStarted {
+            if sensorState == .notYetStarted {
+                return .notStarted
+            }
+            if sensorState == .starting {
                 return .warmup
             }
         } else if let activatedAt, now.timeIntervalSince(activatedAt) < GlucoseAlgorithm.warmupInterval {

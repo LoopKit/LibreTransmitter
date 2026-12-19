@@ -129,6 +129,12 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
                 localizedMessage: LocalizedString("Sensor\nNot Detected", comment: "Libre status highlight text for a sensor the transmitter does not find"),
                 imageName: "exclamationmark.circle.fill",
                 state: .critical)
+        case .notStarted:
+            // Gives no readings until it is activated, so not a normal state.
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nNot Started", comment: "Libre status highlight text for a sensor that has not been activated yet"),
+                imageName: "exclamationmark.circle.fill",
+                state: .warning)
         case .warmup:
             return LibreDeviceStatusHighlight(
                 localizedMessage: LocalizedString("Sensor\nWarmup", comment: "Libre status highlight text for sensor warmup"),
