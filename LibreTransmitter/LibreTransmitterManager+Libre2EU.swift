@@ -124,7 +124,8 @@ extension LibreTransmitterManagerV3 {
         }
 
 
-        verifySensorChange(for: sensor.uuid, activatedAt: Date() - TimeInterval(minutes: Double(bleData.age)))
+        verifySensorChange(for: sensor.uuid, activatedAt: Date() - TimeInterval(minutes: Double(bleData.age)),
+                           maxWearMinutes: sensor.maxAge)
            
         
 

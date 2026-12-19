@@ -114,8 +114,26 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         + ",\n Calibrationdata: \(c)"
     }
     
-    public func verifySensorChange(for sensor: Data, activatedAt: Date) {
-        
+    /// The sensor start event recorded for a new sensor. Its expected lifetime is the sensor's own
+    /// wear limit in minutes (`maxWearMinutes`) when known (above 0), otherwise 14.5 days.
+    static func sensorStartEvent(sensorId: String, activatedAt: Date, maxWearMinutes: Int?) -> PersistedCgmEvent {
+        let expectedLifetime: TimeInterval
+        if let maxWearMinutes, maxWearMinutes > 0 {
+            expectedLifetime = .minutes(Double(maxWearMinutes))
+        } else {
+            expectedLifetime = .hours(24 * 14 + 12)
+        }
+        return PersistedCgmEvent(
+            date: activatedAt,
+            type: .sensorStart,
+            deviceIdentifier: sensorId,
+            expectedLifetime: expectedLifetime,
+            warmupPeriod: .hours(1)
+        )
+    }
+
+    public func verifySensorChange(for sensor: Data, activatedAt: Date, maxWearMinutes: Int? = nil) {
+
         let sensorId = sensor.hexEncodedString()
         let currentSensor = UserDefaults.standard.currentSensor
         
@@ -130,14 +148,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         
         logger.debug("\(#function) sensorchange detected")
             
-        let event = PersistedCgmEvent(
-                        date: activatedAt,
-                        type: .sensorStart,
-                        deviceIdentifier: sensorId,
-                        expectedLifetime: .hours(24 * 14 + 12),
-                        warmupPeriod: .hours(1)
-                        )
-        
+        let event = Self.sensorStartEvent(sensorId: sensorId, activatedAt: activatedAt, maxWearMinutes: maxWearMinutes)
+
         delegate.notify { delegate in
             await delegate?.cgmManager(self, hasNew: [event])
         }

@@ -64,6 +64,21 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 30_000, maxAge: 0))
     }
 
+    func testSensorStartEventUsesTheSensorsWearTime() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        typealias M = LibreTransmitterManagerV3
+        let fifteenDays = M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: 21_600)
+        XCTAssertEqual(fifteenDays.expectedLifetime, .days(15))
+        XCTAssertEqual(fifteenDays.date, activatedAt)
+        XCTAssertEqual(fifteenDays.type, .sensorStart)
+        XCTAssertEqual(fifteenDays.deviceIdentifier, "abc")
+        XCTAssertEqual(fifteenDays.warmupPeriod, .hours(1))
+        XCTAssertEqual(M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: 20_160).expectedLifetime, .days(14))
+        // Unknown wear time: 14.5 days
+        XCTAssertEqual(M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: 0).expectedLifetime, .hours(348))
+        XCTAssertEqual(M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: nil).expectedLifetime, .hours(348))
+    }
+
     override func setUp() {
         super.setUp()
         // Put setup code here. This method is called before the invocation of each test method in the class.
