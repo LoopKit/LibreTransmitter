@@ -17,6 +17,14 @@ struct LibreLifecycleProgress: DeviceLifecycleProgress {
     var progressState: LoopKit.DeviceLifecycleProgressState
 }
 
+struct LibreDeviceStatusHighlight: DeviceStatusHighlight, Equatable {
+    var localizedMessage: String
+
+    var imageName: String
+
+    var state: DeviceStatusHighlightState
+}
+
 extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
 
     public var cgmStatusBadge: DeviceStatusBadge? {
@@ -96,10 +104,32 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
     }
 
     public var cgmStatusHighlight: DeviceStatusHighlight? {
-        nil
+        switch sensorHUDStatus {
+        case .expired:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nExpired", comment: "Libre status highlight text for sensor expired"),
+                imageName: "clock",
+                state: .critical)
+        case .warmup:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nWarmup", comment: "Libre status highlight text for sensor warmup"),
+                imageName: "clock",
+                state: .normalCGM)
+        case .signalLoss:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Signal\nLoss", comment: "Libre status highlight text for signal loss"),
+                imageName: "exclamationmark.circle.fill",
+                state: .warning)
+        case nil:
+            return nil
+        }
     }
 
     public var cgmLifecycleProgress: DeviceLifecycleProgress? {
+        if sensorHUDStatus == .expired {
+            return LibreLifecycleProgress(percentComplete: 1, progressState: .critical)
+        }
+
         if self.sensorInfoObservable.activatedAt == nil {
             // This is the initial state before the plugin
             // has connected to the sensor and retrieved its cgmLifecycleProgress

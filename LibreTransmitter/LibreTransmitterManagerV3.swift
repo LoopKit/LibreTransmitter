@@ -14,9 +14,24 @@ import Combine
 import CoreBluetooth
 import os.log
 
+/// A sensor state shown in Loop's HUD
+public enum SensorHUDStatus: Equatable {
+    case expired
+    case warmup
+    case signalLoss
+}
+
 open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
-    public var inSignalLoss: Bool = false
-    
+    public var inSignalLoss: Bool {
+        sensorHUDStatus == .signalLoss
+    }
+
+    private let statusObservers = WeakSynchronizedSet<CGMManagerStatusObserver>()
+    /// The HUD status observers were last told about
+    private let reportedSensorStatus = Locked<SensorHUDStatus?>(nil)
+    /// Signal loss starts without a reading, so the status is checked every minute too
+    private var sensorStatusTimer: AnyCancellable?
+
     public var isInoperable: Bool {
         cgmManagerStatus.isInoperable
     }
@@ -248,6 +263,12 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         if isDeviceSelected {
             establishProxy()
         }
+
+        sensorStatusTimer = Timer.publish(every: 60, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.updateSensorStatus()
+            }
     }
 
     var isDeviceSelected: Bool {
@@ -321,6 +342,70 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
     open var bluetoothSearcher: BluetoothSearcher {
         return BluetoothSearchManager()
+    }
+}
+
+// MARK: - HUD status
+extension LibreTransmitterManagerV3 {
+
+    /// No reading for longer than this means signal loss: two 5-minute readings missed.
+    static let signalLossInterval: TimeInterval = .minutes(12)
+
+    /// The status Loop's HUD shows for a paired sensor, if any: expired before warmup, warmup before
+    /// signal loss (a warming sensor gives no readings). Expiry needs a known wear limit
+    /// (`maxWearMinutes` above 0); `lastReadingDate` is the newest reading's date.
+    static func sensorHUDStatus(now: Date, isPaired: Bool, activatedAt: Date?, expiresAt: Date?,
+                                maxWearMinutes: Int, lastReadingDate: Date?) -> SensorHUDStatus? {
+        guard isPaired else {
+            return nil
+        }
+        if maxWearMinutes > 0, let expiresAt, expiresAt <= now {
+            return .expired
+        }
+        if let activatedAt, now.timeIntervalSince(activatedAt) < GlucoseAlgorithm.warmupInterval {
+            return .warmup
+        }
+        if let lastReadingDate, now.timeIntervalSince(lastReadingDate) > signalLossInterval {
+            return .signalLoss
+        }
+        return nil
+    }
+
+    public var sensorHUDStatus: SensorHUDStatus? {
+        // After a relaunch, before the first reading, the newest glucose Loop has stands in
+        Self.sensorHUDStatus(now: Date(),
+                             isPaired: isDeviceSelected,
+                             activatedAt: sensorInfoObservable.activatedAt,
+                             expiresAt: sensorInfoObservable.expiresAt,
+                             maxWearMinutes: sensorInfoObservable.sensorMaxMinutesWearTime,
+                             lastReadingDate: latestBackfill?.startDate ?? delegateStartDate.value)
+    }
+
+    public func addStatusObserver(_ observer: CGMManagerStatusObserver, queue: DispatchQueue) {
+        statusObservers.insert(observer, queue: queue)
+    }
+
+    public func removeStatusObserver(_ observer: CGMManagerStatusObserver) {
+        statusObservers.removeElement(observer)
+    }
+
+    /// Tells Loop when the HUD status has changed, so it redraws the HUD
+    func updateSensorStatus() {
+        let status = sensorHUDStatus
+        var changed = false
+        reportedSensorStatus.mutate { reported in
+            changed = reported != status
+            reported = status
+        }
+        guard changed else {
+            return
+        }
+        logger.debug("HUD sensor status changed to \(String(describing: status))")
+        let cgmStatus = cgmManagerStatus
+        statusObservers.forEach { $0.cgmManager(self, didUpdate: cgmStatus) }
+        delegate.notify { delegate in
+            delegate?.cgmManager(self, didUpdate: cgmStatus)
+        }
     }
 }
 
@@ -503,6 +588,8 @@ extension LibreTransmitterManagerV3 {
                 self.glucoseInfoObservable.prediction = nil
                 self.glucoseInfoObservable.predictionDate = nil
             }
+
+            self.updateSensorStatus()
         }
     }
 
