@@ -25,6 +25,8 @@ public struct LibreGlucose: Codable, Hashable {
     /// would make Loop ignore the value and is unsafe for a genuine low.
     public var condition: GlucoseCondition?
 
+    // `error` is deliberately not stored: the measurement error bits are unreliable on Libre 1
+    // sensors, so readings must not be flagged or dropped based on them.
     public init(unsmoothedGlucose: Double, glucoseDouble: Double, error: [MeasurementError] = [MeasurementError.OK], timestamp: Date, condition: GlucoseCondition? = nil) {
         self.unsmoothedGlucose = unsmoothedGlucose
         self.glucoseDouble = glucoseDouble

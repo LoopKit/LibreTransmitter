@@ -715,6 +715,20 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(reset.resetForPairing(currentSensor: "abc", now: now).unpairedSensor, reset.unpairedSensor)
     }
 
+    func testDebugDescriptionLeavesOutSensorIdentifiers() throws {
+        let uid = Data([0x75, 0xce, 0x86, 0x00, 0x00, 0xa0, 0x07, 0xe0])
+        let serial = try XCTUnwrap(SensorSerialNumber(withUID: uid, sensorFamily: .libre2)?.serialNumber)
+        let previousSensor = UserDefaults.standard.currentSensor
+        defer { UserDefaults.standard.currentSensor = previousSensor }
+        UserDefaults.standard.currentSensor = uid.hexEncodedString()
+
+        let description = LibreTransmitterManagerV3().debugDescription
+        XCTAssertFalse(description.contains("Testdata"))
+        XCTAssertFalse(description.contains(uid.hexEncodedString()))
+        XCTAssertFalse(description.contains(serial))
+        XCTAssertTrue(description.contains("Current sensor: set"))
+    }
+
     // As G7SensorKit: late past 10 whole minutes, wrong past 20
     func testReadingAgeLevel() {
         XCTAssertEqual(ReadingAgeLevel(age: 0), .normal)
@@ -759,7 +773,10 @@ class LibreTransmitterTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+        // A selection left by an interrupted run would make managers start Bluetooth, which tests cannot
+        UserDefaults.standard.preSelectedDevice = nil
+        UserDefaults.standard.preSelectedUid = nil
+        SelectionState.shared.selectedUID = nil
     }
 
     override func tearDown() {

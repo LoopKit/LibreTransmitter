@@ -185,6 +185,7 @@ extension LibreTransmitterManagerV3 {
             // The newest reading carries the trend; backfilled readings before it don't
             if let latestBackfill, let newestSample = newGlucose.max(by: { $0.date < $1.date }) {
                 self.glucoseDisplay = ConcreteGlucoseDisplayable(
+                    glucoseRangeCategory: ConcreteGlucoseDisplayable.rangeCategory(for: latestBackfill.condition),
                     isStateValid: latestBackfill.isStateValid,
                     trendType: newestSample.trend,
                     isLocal: true,

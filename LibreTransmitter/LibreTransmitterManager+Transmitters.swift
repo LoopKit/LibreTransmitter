@@ -238,7 +238,14 @@ extension LibreTransmitterManagerV3 {
             searchingChanged = scanning != (state == .Scanning)
             scanning = state == .Scanning
         }
-        if searchingChanged {
+        // Bluetooth turned off or not allowed changes the status note
+        let bluetoothUnavailable: (BluetoothmanagerState?) -> Bool = { $0 == .powerOff || $0 == .unauthorized }
+        var bluetoothChanged = false
+        deviceState.mutate { old in
+            bluetoothChanged = old != state && (bluetoothUnavailable(old) || bluetoothUnavailable(state))
+            old = state
+        }
+        if searchingChanged || bluetoothChanged {
             DispatchQueue.main.async { self.updateSensorStatus() }
         }
         reportHeartbeatChangeIfNeeded()

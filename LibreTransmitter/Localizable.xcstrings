@@ -5,6 +5,14 @@
       "comment" : "Notification body for a low transmitter battery (1: battery percentage) (2: device name)",
       "extractionState" : "manual"
     },
+    "Bluetooth is not allowed. Allow it in Settings." : {
+      "comment" : "Short CGM status note when the app may not use Bluetooth",
+      "extractionState" : "manual"
+    },
+    "Bluetooth is off. Turn it on to get readings." : {
+      "comment" : "Short CGM status note when Bluetooth is off",
+      "extractionState" : "manual"
+    },
     "Could not calibrate sensor, invalid calibration data" : {
       "comment" : "Notification body when the sensor's calibration data is invalid",
       "extractionState" : "manual"
@@ -1063,6 +1071,10 @@
       "comment" : "Notification body for sensor data with invalid CRCs",
       "extractionState" : "manual"
     },
+    "Looking for your sensor. Keep your phone near it." : {
+      "comment" : "Short CGM status note while Bluetooth searches for the sensor",
+      "extractionState" : "manual"
+    },
     "LOW" : {
       "comment" : "Shown instead of a glucose value below the sensor's range",
       "extractionState" : "manual"
@@ -1523,6 +1535,10 @@
       "comment" : "Notification title when no transmitter is selected",
       "extractionState" : "manual"
     },
+    "No recent readings. Keep your phone near your sensor." : {
+      "comment" : "Short CGM status note when readings have stopped coming",
+      "extractionState" : "manual"
+    },
     "No Sensor Detected" : {
       "comment" : "Notification title when the transmitter finds no sensor",
       "extractionState" : "manual"
@@ -1848,6 +1864,10 @@
       "comment" : "Alert title when the sensor has expired",
       "extractionState" : "manual"
     },
+    "Sensor expired. Replace it." : {
+      "comment" : "Short CGM status note when the sensor has expired",
+      "extractionState" : "manual"
+    },
     "Sensor Expires in 2 Hours" : {
       "comment" : "Alert title 2 hours before the sensor expires",
       "extractionState" : "manual"
@@ -1860,12 +1880,36 @@
       "comment" : "Alert title when the sensor has failed",
       "extractionState" : "manual"
     },
+    "Sensor failed. Replace it." : {
+      "comment" : "Short CGM status note when the sensor has failed",
+      "extractionState" : "manual"
+    },
     "Sensor Keys Needed" : {
       "comment" : "Notification title when the keys to read a Libre 2 Plus sensor could not be downloaded",
       "extractionState" : "manual"
     },
+    "Sensor not found. Check the transmitter sits over it." : {
+      "comment" : "Short CGM status note when the transmitter finds no sensor",
+      "extractionState" : "manual"
+    },
+    "Sensor not started. Start it with the Libre app or reader." : {
+      "comment" : "Short CGM status note when the sensor has not been started",
+      "extractionState" : "manual"
+    },
+    "Sensor warming up. Readings start within an hour." : {
+      "comment" : "Short CGM status note during the sensor's warmup",
+      "extractionState" : "manual"
+    },
     "Success!" : {
       "comment" : "Notification body when the sensor's calibration data was extracted",
+      "extractionState" : "manual"
+    },
+    "The sensor has expired. Replace it to get readings again." : {
+      "comment" : "Why the CGM is inoperable: the sensor has expired",
+      "extractionState" : "manual"
+    },
+    "The sensor has failed. Replace it to get readings again." : {
+      "comment" : "Why the CGM is inoperable: the sensor has failed",
       "extractionState" : "manual"
     },
     "This might be an intermittent problem, but please check that your transmitter is tightly secured over your sensor" : {

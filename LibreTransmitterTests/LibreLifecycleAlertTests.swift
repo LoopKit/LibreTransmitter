@@ -187,6 +187,32 @@ final class Libre2LinkHealthTests: XCTestCase {
         XCTAssertTrue(provides(libre2: false, lastPacket: now - .hours(1)))
     }
 
+    func testOnlyALibre2SensorConnectedDirectlyGetsTheWatchdog() {
+        let savedUid = UserDefaults.standard.preSelectedUid
+        defer { UserDefaults.standard.preSelectedUid = savedUid }
+        UserDefaults.standard.preSelectedUid = nil
+        let proxy = LibreTransmitterProxyManager(startsBluetooth: false)
+        XCTAssertFalse(proxy.servesLibre2Direct)
+        XCTAssertFalse(proxy.isSilentLinkWatchdogRunning)
+
+        proxy.activePlugin = BubbleTransmitter(delegate: proxy, advertisementData: nil)
+        XCTAssertFalse(proxy.servesLibre2Direct)
+        XCTAssertFalse(proxy.isSilentLinkWatchdogRunning, "a transmitter works as it always has")
+        proxy.activePlugin = MiaoMiaoTransmitter(delegate: proxy, advertisementData: nil)
+        XCTAssertFalse(proxy.isSilentLinkWatchdogRunning)
+
+        proxy.activePlugin = Libre2DirectTransmitter(delegate: proxy, advertisementData: nil)
+        XCTAssertTrue(proxy.servesLibre2Direct)
+        XCTAssertTrue(proxy.isSilentLinkWatchdogRunning)
+        proxy.activePlugin = BubbleTransmitter(delegate: proxy, advertisementData: nil)
+        XCTAssertFalse(proxy.isSilentLinkWatchdogRunning)
+
+        // Before it has a device, a sensor paired over NFC waiting to be found
+        proxy.activePlugin = nil
+        UserDefaults.standard.preSelectedUid = Data([0x75, 0xce, 0x86, 0x00, 0x00, 0xa0, 0x07, 0xe0])
+        XCTAssertTrue(proxy.servesLibre2Direct)
+    }
+
     func testConnectionsEndingAgainAndAgainBackOff() {
         XCTAssertEqual(Libre2ReconnectLoop.maxEnds, 6)
         XCTAssertEqual(Libre2ReconnectLoop.window, .minutes(10))

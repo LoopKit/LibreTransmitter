@@ -517,6 +517,65 @@ class SensorSessionTests: XCTestCase {
         XCTAssertEqual(UserDefaults.standard.currentSensor, uidA.hexEncodedString(), "the sensor is still switched")
     }
 
+    func testLoopExpectsAReadingEveryMinuteOnlyFromALibre2SensorWithOneMinuteReadings() {
+        typealias Manager = LibreTransmitterManagerV3
+        XCTAssertEqual(Manager.expectedGlucoseSampleInterval(isLibre2Direct: true, oneMinuteReadingsEnabled: true), .minutes(1))
+        XCTAssertEqual(Manager.expectedGlucoseSampleInterval(isLibre2Direct: true, oneMinuteReadingsEnabled: false), .minutes(5))
+        XCTAssertEqual(Manager.expectedGlucoseSampleInterval(isLibre2Direct: false, oneMinuteReadingsEnabled: true), .minutes(5))
+        XCTAssertEqual(Manager.expectedGlucoseSampleInterval(isLibre2Direct: false, oneMinuteReadingsEnabled: false), .minutes(5))
+
+        let proxy = LibreTransmitterProxyManager(startsBluetooth: false)
+        XCTAssertFalse(proxy.isLibre2Direct)
+        proxy.activePlugin = Libre2DirectTransmitter(delegate: proxy, advertisementData: nil)
+        XCTAssertTrue(proxy.isLibre2Direct)
+        proxy.activePlugin = BubbleTransmitter(delegate: proxy, advertisementData: nil)
+        XCTAssertFalse(proxy.isLibre2Direct)
+    }
+
+    func testTheStatusNoteNamesWhatNeedsTheUserMostPressingFirst() {
+        func note(_ status: SensorHUDStatus?, _ state: BluetoothmanagerState? = .Notifying, searching: Bool = false,
+                  paired: Bool = true) -> String? {
+            LibreTransmitterManagerV3.shortStatusNote(isPaired: paired, status: status, deviceState: state, isSearching: searching)
+        }
+        XCTAssertNil(note(nil))
+        XCTAssertNil(note(.failed, paired: false))
+        XCTAssertNil(note(nil, .powerOff, paired: false))
+        XCTAssertEqual(note(.failed, .powerOff), "Sensor failed. Replace it.")
+        XCTAssertEqual(note(.expired, .unauthorized), "Sensor expired. Replace it.")
+        XCTAssertEqual(note(.signalLoss, .powerOff), "Bluetooth is off. Turn it on to get readings.")
+        XCTAssertEqual(note(.notStarted, .unauthorized), "Bluetooth is not allowed. Allow it in Settings.")
+        XCTAssertEqual(note(.notDetected, searching: true), "Sensor not found. Check the transmitter sits over it.")
+        XCTAssertEqual(note(.notStarted), "Sensor not started. Start it with the Libre app or reader.")
+        XCTAssertEqual(note(.warmup, .Scanning, searching: true), "Looking for your sensor. Keep your phone near it.")
+        XCTAssertEqual(note(.warmup), "Sensor warming up. Readings start within an hour.")
+        XCTAssertEqual(note(.signalLoss, .Disconnected), "No recent readings. Keep your phone near your sensor.")
+    }
+
+    func testOnlyAFailedOrExpiredSensorHasAnInoperableDescription() {
+        XCTAssertEqual(LibreTransmitterManagerV3.inoperableDescription(status: .failed),
+                       "The sensor has failed. Replace it to get readings again.")
+        XCTAssertEqual(LibreTransmitterManagerV3.inoperableDescription(status: .expired),
+                       "The sensor has expired. Replace it to get readings again.")
+        for status in [nil, SensorHUDStatus.notDetected, .notStarted, .warmup, .signalLoss] {
+            XCTAssertNil(LibreTransmitterManagerV3.inoperableDescription(status: status))
+        }
+    }
+
+    func testTurningBluetoothOffAndOnIsReportedWithTheStatusNote() {
+        let (manager, recorder) = pairedManager()
+        manager.updateSensorStatus()
+        waitUntil { !recorder.statuses.isEmpty }
+        let reported = recorder.statuses.count
+
+        manager.libreDeviceStateChanged(.powerOff)
+        waitUntil { recorder.statuses.count == reported + 1 }
+        XCTAssertEqual(manager.shortStatusNote, "Bluetooth is off. Turn it on to get readings.")
+
+        manager.libreDeviceStateChanged(.Disconnected)
+        waitUntil { recorder.statuses.count == reported + 2 }
+        XCTAssertNil(manager.shortStatusNote)
+    }
+
     func testGoingToTheBackgroundIsLoggedOncePerChange() {
         let (manager, recorder) = pairedManager()
         let lifecycleEntries = { recorder.deviceLogEntries.filter { $0.message.hasPrefix("The app went to the background") } }

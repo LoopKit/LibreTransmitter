@@ -44,6 +44,10 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
         }
     }
 
+    public func glucoseRangeCategory(for glucose: GlucoseSampleValue) -> GlucoseRangeCategory? {
+        ConcreteGlucoseDisplayable.rangeCategory(for: glucose)
+    }
+
     public static func setupViewController(bluetoothProvider: BluetoothProvider, displayGlucosePreference: DisplayGlucosePreference, colorPalette: LoopUIColorPalette, allowDebugFeatures: Bool, prefersToSkipUserInteraction: Bool) -> SetupUIResult<CGMManagerViewController, CGMManagerUI>
     {
         let cgmManager = self.init()
@@ -179,7 +183,7 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
 
 extension LibreTransmitterManagerV3: @retroactive DeviceManagerUI {
     public static var onboardingImage: UIImage? {
-        nil
+        pickerImage
     }
 
     public static var pickerImage: UIImage? {

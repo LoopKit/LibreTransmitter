@@ -392,8 +392,12 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     private let reportedCGMStatus = Locked<CGMManagerStatus?>(nil)
     /// The `isSearchingForSensor` observers were last told about
     private let reportedSearching = Locked(false)
+    /// The `shortStatusNote` observers were last told about
+    private let reportedNote = Locked<String?>(nil)
     /// Whether Bluetooth is scanning, from the latest connection state
     let isScanning = Locked(false)
+    /// The latest connection state, nil while there is no connection manager
+    let deviceState = Locked<BluetoothmanagerState?>(nil)
 
     /// Bluetooth scans only when there is no known sensor or transmitter to connect to, so while it
     /// scans it looks for one it has not connected to yet
@@ -446,10 +450,6 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         []
     }
 
-    public func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier, completion: @escaping (Error?) -> Void) {
-        completion(nil)
-    }
-    
     /// Where the communication log is kept across launches. One for all managers, so writes to the file
     /// stay in order; tests set nil to keep the log in memory.
     static var communicationLogStore = DeviceCommunicationLogStore.standard
@@ -559,19 +559,6 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
     public var managedDataInterval: TimeInterval?
 
-    private func getPersistedSensorDataForDebug() -> String {
-        guard let data = UserDefaults.standard.queuedSensorData else {
-            return "nil"
-        }
-
-        let c = self.calibrationData?.description ?? "no calibrationdata"
-        return data.array.map {
-            "SensorData(uuid: \"0123\".data(using: .ascii)!, bytes: \($0.bytes))!"
-        }
-        .joined(separator: ",\n")
-        + ",\n Calibrationdata: \(c)"
-    }
-    
     /// The sensor start event recorded for a new sensor. Its expected lifetime is the sensor's own
     /// wear limit in minutes (`maxWearMinutes`) when known (above 0), otherwise 14.5 days.
     static func sensorStartEvent(sensorId: String, activatedAt: Date, maxWearMinutes: Int?) -> PersistedCgmEvent {
@@ -624,17 +611,27 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         }
     }
 
+    /// Issue report text. Leaves out sensor bytes, calibration and sensor/transmitter identifiers.
     public var debugDescription: String {
+        let state = managerState.value
+        let minutesLeft = state.expiresAt.map { Int($0.timeIntervalSinceNow / 60) }
+        let defaults = UserDefaults.standard
 
         return [
             "## LibreTransmitterManager",
-            "Testdata: foo",
             "lastConnected: \(String(describing: lastConnected))",
             "Connection state: \(String(describing: self.proxy?.connectionStateString))",
             "Sensor state: \(String(describing: proxy?.sensorData?.state.description))",
+            "Current sensor: \(defaults.currentSensor == nil ? "nil" : "set")",
+            "Calibration data: \(calibrationData == nil ? "nil" : "set")",
+            "Minutes left: \(String(describing: minutesLeft))",
+            "Last reading: \(String(describing: state.latestReadingDate))",
+            "HUD status: \(String(describing: sensorHUDStatus))",
             "transmitterbattery: \(String(describing: proxy?.metadata?.batteryString))",
-            "SensorData: \(getPersistedSensorDataForDebug())",
             "providesBLEHeartbeat: \(providesBLEHeartbeat)",
+            "shouldSyncToRemoteService: \(shouldSyncToRemoteService)",
+            "backfillFromHistory: \(defaults.mmBackfillFromHistory)",
+            "glucoseSmoothingMode: \(defaults.glucoseSmoothingMode)",
             "Metainfo::\n\(AppMetaData.allProperties)",
             ""
         ].joined(separator: "\n")
@@ -670,7 +667,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
                 trend = oldIsRecentEnough ? newValue.GetGlucoseTrend(last: oldValue) : nil
 
-                self.glucoseDisplay = ConcreteGlucoseDisplayable(isStateValid: newValue.isStateValid, trendType: trend, isLocal: true, trendRate: nil)
+                self.glucoseDisplay = ConcreteGlucoseDisplayable(glucoseRangeCategory: ConcreteGlucoseDisplayable.rangeCategory(for: newValue.condition),
+                                                                 isStateValid: newValue.isStateValid, trendType: trend, isLocal: true, trendRate: nil)
             } else {
                 // could consider setting this to ConcreteSensorDisplayable with trendtype GlucoseTrend.flat, but that would be kinda lying
                 self.glucoseDisplay = nil
@@ -741,6 +739,18 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     }
 
     public let providesOwnGlucoseAlerts = false
+
+    /// Loop times the pump's heartbeat from it when the CGM gives none
+    public var expectedGlucoseSampleInterval: TimeInterval {
+        Self.expectedGlucoseSampleInterval(isLibre2Direct: proxy?.isLibre2Direct == true,
+                                           oneMinuteReadingsEnabled: Features.allowOneMinuteReadings)
+    }
+
+    /// A Libre 2 sensor connected directly gives Loop a reading every minute with one-minute readings on;
+    /// otherwise readings come every 5 minutes, transmitters' too
+    static func expectedGlucoseSampleInterval(isLibre2Direct: Bool, oneMinuteReadingsEnabled: Bool) -> TimeInterval {
+        isLibre2Direct && oneMinuteReadingsEnabled ? .minutes(1) : .minutes(5)
+    }
 
     public var shouldSyncToRemoteService: Bool {
         UserDefaults.standard.mmSyncToNs
@@ -813,10 +823,18 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     }
 
     public func disconnect() {
+        if endConnection(atUsersRequest: true) {
+            DispatchQueue.main.async { self.updateSensorStatus() }
+        }
+    }
+
+    /// Returns whether ending the search or the connection changes the status. Without updating it or
+    /// logging, for `deinit`, which must not hand `self` on.
+    private func endConnection(atUsersRequest: Bool) -> Bool {
         logger.debug("LibreTransmitterManager disconnect called")
 
         // Logged here: the proxy's own messages arrive after its delegate is cleared below
-        if proxy?.servesLibre2Direct == true {
+        if atUsersRequest, proxy?.servesLibre2Direct == true {
             logDeviceCommunication("Disconnecting at the user's request", type: .connection)
         }
         proxy?.disconnectManually()
@@ -832,9 +850,12 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
             wasSearching = scanning
             scanning = false
         }
-        if wasSearching {
-            DispatchQueue.main.async { self.updateSensorStatus() }
+        var hadState = false
+        deviceState.mutate { state in
+            hadState = state != nil
+            state = nil
         }
+        return wasSearching || hadState
     }
     
     open func establishProxy() {
@@ -853,7 +874,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         logger.debug("LibreTransmitterManager deinit called")
         // cleanup any references to events to this class
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
-        disconnect()
+        _ = endConnection(atUsersRequest: false)
     }
 
     public var proxy: LibreTransmitterProxyManager?
@@ -1008,6 +1029,75 @@ extension LibreTransmitterManagerV3 {
             isInoperable: isPaired && (sensorStatus == .failed || sensorStatus == .expired),
             lastCommunicationDate: state.latestReadingDate,
             device: device)
+    }
+
+    /// Why a sensor with HUD status `status` gives no readings until it is replaced, nil while it works
+    static func inoperableDescription(status: SensorHUDStatus?) -> String? {
+        switch status {
+        case .failed:
+            return LocalizedString("The sensor has failed. Replace it to get readings again.", comment: "Why the CGM is inoperable: the sensor has failed")
+        case .expired:
+            return LocalizedString("The sensor has expired. Replace it to get readings again.", comment: "Why the CGM is inoperable: the sensor has expired")
+        default:
+            return nil
+        }
+    }
+
+    /// A short note for a small display on what stops readings or needs the user, the most pressing first: a
+    /// sensor to replace, then Bluetooth (signal loss follows from it), the sensor, the search and the wait
+    /// for readings. Nil when no sensor is paired or all is well.
+    static func shortStatusNote(isPaired: Bool, status: SensorHUDStatus?, deviceState: BluetoothmanagerState?,
+                                isSearching: Bool) -> String? {
+        guard isPaired else {
+            return nil
+        }
+        switch status {
+        case .failed:
+            return LocalizedString("Sensor failed. Replace it.", comment: "Short CGM status note when the sensor has failed")
+        case .expired:
+            return LocalizedString("Sensor expired. Replace it.", comment: "Short CGM status note when the sensor has expired")
+        default:
+            break
+        }
+        switch deviceState {
+        case .powerOff:
+            return LocalizedString("Bluetooth is off. Turn it on to get readings.", comment: "Short CGM status note when Bluetooth is off")
+        case .unauthorized:
+            return LocalizedString("Bluetooth is not allowed. Allow it in Settings.", comment: "Short CGM status note when the app may not use Bluetooth")
+        default:
+            break
+        }
+        switch status {
+        case .notDetected:
+            return LocalizedString("Sensor not found. Check the transmitter sits over it.", comment: "Short CGM status note when the transmitter finds no sensor")
+        case .notStarted:
+            return LocalizedString("Sensor not started. Start it with the Libre app or reader.", comment: "Short CGM status note when the sensor has not been started")
+        default:
+            break
+        }
+        if isSearching {
+            return LocalizedString("Looking for your sensor. Keep your phone near it.", comment: "Short CGM status note while Bluetooth searches for the sensor")
+        }
+        switch status {
+        case .warmup:
+            return LocalizedString("Sensor warming up. Readings start within an hour.", comment: "Short CGM status note during the sensor's warmup")
+        case .signalLoss:
+            return LocalizedString("No recent readings. Keep your phone near your sensor.", comment: "Short CGM status note when readings have stopped coming")
+        default:
+            return nil
+        }
+    }
+
+    public var localizedInoperableDescription: String? {
+        Self.inoperableDescription(status: sensorHUDStatus)
+    }
+
+    public var shortStatusNote: String? {
+        shortStatusNote(for: sensorHUDStatus)
+    }
+
+    func shortStatusNote(for status: SensorHUDStatus?) -> String? {
+        Self.shortStatusNote(isPaired: isDeviceSelected, status: status, deviceState: deviceState.value, isSearching: isSearchingForSensor)
     }
 
     public var sensorHUDStatus: SensorHUDStatus? {
@@ -1183,6 +1273,11 @@ extension LibreTransmitterManagerV3 {
         reportedSearching.mutate { reported in
             cgmStatusChanged = cgmStatusChanged || reported != searching
             reported = searching
+        }
+        let note = shortStatusNote(for: status)
+        reportedNote.mutate { reported in
+            cgmStatusChanged = cgmStatusChanged || reported != note
+            reported = note
         }
         recordSensorEndIfNeeded(status: status)
         updateLifecycleAlerts(status: status)
@@ -1360,7 +1455,7 @@ extension LibreTransmitterManagerV3 {
                 }
                 
                 self.sensorInfoObservable.sensorMinutesLeft = minutesLeft
-                self.sensorInfoObservable.sensorMinutesSinceStart = minutesLeft
+                self.sensorInfoObservable.sensorMinutesSinceStart = minutesSinceStart
                 
                 self.sensorInfoObservable.activatedAt = now - TimeInterval(minutes: Double(minutesSinceStart))
                 

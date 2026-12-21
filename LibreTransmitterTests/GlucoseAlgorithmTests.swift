@@ -3,6 +3,7 @@
 //  LibreTransmitterTests
 //
 
+import LoopKit
 import XCTest
 @testable import LibreTransmitter
 
@@ -680,5 +681,35 @@ final class OfficialReaderVectorTests: XCTestCase {
                 XCTAssertEqual(reported.rounded(), Double(abbott), "\(row)")
             }
         }
+    }
+
+    private struct Sample: GlucoseSampleValue {
+        var startDate = Date()
+        var quantity: LoopQuantity
+        var provenanceIdentifier = ""
+        var isDisplayOnly = false
+        var wasUserEntered = false
+        var condition: GlucoseCondition?
+        var trendRate: LoopQuantity?
+    }
+
+    func testRangeCategoryFollowsTheLOWAndHIGHCondition() {
+        XCTAssertEqual(ConcreteGlucoseDisplayable.rangeCategory(for: .belowRange), .belowRange)
+        XCTAssertEqual(ConcreteGlucoseDisplayable.rangeCategory(for: .aboveRange), .aboveRange)
+        XCTAssertNil(ConcreteGlucoseDisplayable.rangeCategory(for: nil))
+
+        func category(_ mgdl: Double, userEntered: Bool = false, condition: GlucoseCondition? = nil) -> GlucoseRangeCategory? {
+            ConcreteGlucoseDisplayable.rangeCategory(for: Sample(quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: mgdl),
+                                                                 wasUserEntered: userEntered, condition: condition))
+        }
+        XCTAssertEqual(category(39.4), .belowRange)
+        XCTAssertNil(category(39.5))
+        XCTAssertNil(category(120))
+        XCTAssertNil(category(500.4))
+        XCTAssertEqual(category(500.5), .aboveRange)
+        XCTAssertEqual(category(40, condition: .belowRange), .belowRange)
+        XCTAssertEqual(category(30, userEntered: true), .urgentLow)
+        XCTAssertEqual(category(600, userEntered: true), .high)
+        XCTAssertNil(category(120, userEntered: true))
     }
 }
