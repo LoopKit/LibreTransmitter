@@ -56,7 +56,7 @@ public struct NotificationPermissionStatus: Equatable {
 // MARK: - Notification Utilities
 public enum NotificationHelper {
 
-    private enum Identifiers: String {
+    fileprivate enum Identifiers: String {
         case noSensorDetected = "com.loopkit.libremiaomiao.nosensordetected-notification"
         case sensorChange = "com.loopkit.libremiaomiao.sensorchange-notification"
         case invalidSensor = "com.loopkit.libremiaomiao.invalidsensor-notification"
@@ -65,6 +65,8 @@ public enum NotificationHelper {
         case invalidChecksum = "com.loopkit.libremiaomiao.invalidChecksum-notification"
         case calibrationOngoing = "com.loopkit.libremiaomiao.calibration-notification"
         case libre2directFinishedSetup = "com.loopkit.libremiaomiao.libre2direct-notification"
+        case gen2KeysUnavailable = "com.loopkit.libremiaomiao.gen2keysunavailable-notification"
+        case sensorNeedsScan = "com.loopkit.libremiaomiao.sensorneedsscan-notification"
     }
     
     private static func ensureCanSendNotification(_ completion: @escaping () -> Void ) {
@@ -108,8 +110,8 @@ public extension NotificationHelper {
     static func sendLibre2DirectFinishedSetupNotifcation() {
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
-            content.title = "Libre 2 Direct Setup Complete"
-            content.body = "Establishing initial connection can take up to 4 minutes. Keep your phone unlocked and Loop in the foreground while connecting"
+            content.title = LocalizedString("Libre 2 Direct Setup Complete", comment: "Notification title when Libre 2 direct setup has finished")
+            content.body = LocalizedString("Establishing initial connection can take up to 4 minutes. Keep your phone unlocked and Loop in the foreground while connecting", comment: "Notification body when Libre 2 direct setup has finished")
 
             addRequest(identifier: .libre2directFinishedSetup, content: content)
         }
@@ -127,8 +129,8 @@ public extension NotificationHelper {
     private static func sendSensorNotDetectedNotification() {
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
-            content.title = "No Sensor Detected"
-            content.body = "This might be an intermittent problem, but please check that your transmitter is tightly secured over your sensor"
+            content.title = LocalizedString("No Sensor Detected", comment: "Notification title when the transmitter finds no sensor")
+            content.body = LocalizedString("This might be an intermittent problem, but please check that your transmitter is tightly secured over your sensor", comment: "Notification body when the transmitter finds no sensor")
 
             addRequest(identifier: .noSensorDetected, content: content)
         }
@@ -142,11 +144,16 @@ public extension NotificationHelper {
         sendSensorChangeNotification()
     }
 
+    /// Matches the warmup, `GlucoseAlgorithm.warmupInterval`
+    static var sensorChangeBody: String {
+        LocalizedString("Please wait up to an hour before glucose readings are available.", comment: "Notification body when a new sensor is detected")
+    }
+
     static func sendSensorChangeNotification() {
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
-            content.title = "New Sensor Detected"
-            content.body = "Please wait up to 30 minutes before glucose readings are available!"
+            content.title = LocalizedString("New Sensor Detected", comment: "Notification title when a new sensor is detected")
+            content.body = sensorChangeBody
 
             addRequest(identifier: .sensorChange, content: content)
             // content.sound = UNNotificationSound.
@@ -174,16 +181,25 @@ public extension NotificationHelper {
     }
 
     enum CalibrationMessage: String {
-        case invalidCalibrationData = "Could not calibrate sensor, invalid calibrationdata"
+        case invalidCalibrationData = "Could not calibrate sensor, invalid calibration data"
         case success = "Success!"
+
+        var localizedDescription: String {
+            switch self {
+            case .invalidCalibrationData:
+                return LocalizedString("Could not calibrate sensor, invalid calibration data", comment: "Notification body when the sensor's calibration data is invalid")
+            case .success:
+                return LocalizedString("Success!", comment: "Notification body when the sensor's calibration data was extracted")
+            }
+        }
     }
 
     static func sendCalibrationNotification(_ calibrationMessage: CalibrationMessage) {
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
             content.sound = .default
-            content.title = "Extracting calibrationdata from sensor"
-            content.body = calibrationMessage.rawValue
+            content.title = LocalizedString("Extracting calibration data from sensor", comment: "Notification title for extracting the sensor's calibration data")
+            content.body = calibrationMessage.localizedDescription
 
             addRequest(identifier: .calibrationOngoing,
                        content: content,
@@ -194,12 +210,12 @@ public extension NotificationHelper {
     static func sendInvalidSensorNotification(sensorData: SensorData) {
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
-            content.title = "Invalid Sensor Detected"
+            content.title = LocalizedString("Invalid Sensor Detected", comment: "Notification title for an invalid sensor")
 
             if !sensorData.isLikelyLibre1FRAM {
-                content.body = "Detected sensor seems not to be a libre 1 sensor!"
+                content.body = LocalizedString("Detected sensor seems not to be a libre 1 sensor!", comment: "Notification body for a sensor that is not a Libre 1")
             } else if !(sensorData.state == .starting || sensorData.state == .ready) {
-                content.body = "Detected sensor is invalid: \(sensorData.state.description)"
+                content.body = String(format: LocalizedString("Detected sensor is invalid: %@", comment: "Notification body for a sensor in an invalid state (1: sensor state)"), sensorData.state.description)
             }
 
             content.sound = .default
@@ -218,8 +234,8 @@ public extension NotificationHelper {
             logger.debug("\(#function) sending NoTransmitterSelectedNotification")
 
             let content = UNMutableNotificationContent()
-            content.title = "No Libre Transmitter Selected"
-            content.body = "Delete CGMManager and start anew. Your libreoopweb credentials will be preserved"
+            content.title = LocalizedString("No Libre Transmitter Selected", comment: "Notification title when no transmitter is selected")
+            content.body = LocalizedString("Delete the CGM and set it up again", comment: "Notification body when no transmitter is selected")
 
             addRequest(identifier: .noBridgeSelected, content: content)
         }
@@ -236,8 +252,8 @@ public extension NotificationHelper {
 
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
-            content.title = "Invalid libre checksum"
-            content.body = "Libre sensor was incorrectly read, CRCs were not valid"
+            content.title = LocalizedString("Invalid libre checksum", comment: "Notification title for sensor data with invalid CRCs")
+            content.body = LocalizedString("Libre sensor was incorrectly read, CRCs were not valid", comment: "Notification body for sensor data with invalid CRCs")
 
             addRequest(identifier: .invalidChecksum, content: content)
         }
@@ -278,12 +294,169 @@ public extension NotificationHelper {
     private static func sendLowBatteryNotification(batteryPercentage: String, deviceName: String) {
         ensureCanSendNotification {
             let content = UNMutableNotificationContent()
-            content.title = "Low Battery"
-            content.body = "Battery is running low (\(batteryPercentage)), consider charging your \(deviceName) device as soon as possible"
+            content.title = LocalizedString("Low Battery", comment: "Notification title for a low transmitter battery")
+            content.body = String(format: LocalizedString("Battery is running low (%1$@), consider charging your %2$@ device as soon as possible", comment: "Notification body for a low transmitter battery (1: battery percentage) (2: device name)"), batteryPercentage, deviceName)
             content.sound = .default
 
             addRequest(identifier: .lowBattery, content: content)
         }
     }
 
+}
+
+/// Which connection a notification can come from, to group its setting
+public enum NotificationConnection {
+    /// MiaoMiao, Bubble and other transmitters on the sensor
+    case transmitter
+    case libre2Direct
+
+    /// From `TransmitterInfo.transmitterType`, the connected plugin's short name; nil when none is known yet
+    public init?(transmitterType: String) {
+        switch transmitterType {
+        case Libre2DirectTransmitter.shortTransmitterName:
+            self = .libre2Direct
+        case MiaoMiaoTransmitter.shortTransmitterName, BubbleTransmitter.shortTransmitterName:
+            self = .transmitter
+        default:
+            return nil
+        }
+    }
+}
+
+/// A Libre 2 direct problem that stops readings until the user acts, and that nothing else tells them about
+public enum Libre2DirectProblem: String, CaseIterable {
+    /// A Gen 2 sensor cannot be read: its keys are missing and could not be downloaded
+    case gen2KeysUnavailable
+    /// Readings arrive but cannot be used: the calibration is missing or belongs to another sensor
+    case sensorNeedsScan
+
+    static let repeatInterval = TimeInterval(hours: 6)
+
+    /// Its notification setting, on unless turned off
+    public var settingsKey: String {
+        "com.loopkit.libre.\(rawValue)Notification"
+    }
+
+    /// How long it must last before it is notified. A key download is only tried when the keys are
+    /// needed, so its first failure counts; a calibration mismatch may be a pairing still being saved.
+    var persistence: TimeInterval {
+        switch self {
+        case .gen2KeysUnavailable: return 0
+        case .sensorNeedsScan: return .minutes(10)
+        }
+    }
+
+    fileprivate var identifier: NotificationHelper.Identifiers {
+        switch self {
+        case .gen2KeysUnavailable: return .gen2KeysUnavailable
+        case .sensorNeedsScan: return .sensorNeedsScan
+        }
+    }
+}
+
+/// When a `Libre2DirectProblem` is notified: once it has lasted its `persistence`, then at most every
+/// `repeatInterval`, even when it ends and comes back in between
+struct Libre2DirectProblemState: Equatable {
+    /// When the current occurrence was first seen, nil while there is none
+    var since: Date?
+    var lastNotified: Date?
+
+    /// The problem was seen at `now`: returns whether to notify
+    mutating func seen(at now: Date, persistence: TimeInterval, repeatInterval: TimeInterval) -> Bool {
+        let since = self.since ?? now
+        self.since = since
+        guard now.timeIntervalSince(since) >= persistence else {
+            return false
+        }
+        if let lastNotified, now.timeIntervalSince(lastNotified) < repeatInterval {
+            return false
+        }
+        lastNotified = now
+        return true
+    }
+
+    /// The problem is over: returns whether this occurrence was notified, so the notification is removed
+    mutating func isOver() -> Bool {
+        defer { since = nil }
+        guard let since, let lastNotified else {
+            return false
+        }
+        return lastNotified >= since
+    }
+}
+
+// MARK: - Libre 2 direct problems
+public extension NotificationHelper {
+
+    private static let problemLock = NSLock()
+
+    private static func sinceKey(_ problem: Libre2DirectProblem) -> String {
+        "com.loopkit.libre.\(problem.rawValue).since"
+    }
+
+    private static func lastNotifiedKey(_ problem: Libre2DirectProblem) -> String {
+        "com.loopkit.libre.\(problem.rawValue).lastNotified"
+    }
+
+    /// Persisted, so a relaunch neither repeats a notification nor restarts the wait before one
+    private static func updateState<T>(of problem: Libre2DirectProblem, in defaults: UserDefaults,
+                                       _ update: (inout Libre2DirectProblemState) -> T) -> T {
+        problemLock.withLock {
+            var state = Libre2DirectProblemState(since: defaults.object(forKey: sinceKey(problem)) as? Date,
+                                                 lastNotified: defaults.object(forKey: lastNotifiedKey(problem)) as? Date)
+            let before = state
+            let result = update(&state)
+            if state != before {
+                defaults.set(state.since, forKey: sinceKey(problem))
+                defaults.set(state.lastNotified, forKey: lastNotifiedKey(problem))
+            }
+            return result
+        }
+    }
+
+    /// Whether the problem, seen at `now`, should be notified now
+    internal static func shouldNotify(_ problem: Libre2DirectProblem, seenAt now: Date, defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.optionalBool(forKey: problem.settingsKey) ?? true else {
+            return false
+        }
+        return updateState(of: problem, in: defaults) {
+            $0.seen(at: now, persistence: problem.persistence, repeatInterval: Libre2DirectProblem.repeatInterval)
+        }
+    }
+
+    /// Whether the problem's notification is to be removed, now that it is over
+    internal static func shouldRemoveNotification(_ problem: Libre2DirectProblem, defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: sinceKey(problem)) != nil else {
+            return false
+        }
+        return updateState(of: problem, in: defaults) { $0.isOver() }
+    }
+
+    static func libre2DirectProblemSeen(_ problem: Libre2DirectProblem) {
+        guard shouldNotify(problem, seenAt: Date()) else {
+            logger.debug("\(#function) not notifying \(problem.rawValue)")
+            return
+        }
+        ensureCanSendNotification {
+            let content = UNMutableNotificationContent()
+            switch problem {
+            case .gen2KeysUnavailable:
+                content.title = LocalizedString("Sensor Keys Needed", comment: "Notification title when the keys to read a Libre 2 Plus sensor could not be downloaded")
+                content.body = LocalizedString("Your phone needs to download keys once to read your sensor, and the download did not work. Connect to Wi-Fi or cellular data. Readings start once the keys are downloaded.", comment: "Notification body when the keys to read a Libre 2 Plus sensor could not be downloaded")
+            case .sensorNeedsScan:
+                content.title = LocalizedString("Scan Your Sensor Again", comment: "Notification title when a Libre 2 sensor's readings cannot be used until it is scanned again")
+                content.body = LocalizedString("Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Change Sensor and scan your current sensor.", comment: "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again")
+            }
+            content.sound = .default
+            addRequest(identifier: problem.identifier, content: content, deleteOld: true)
+        }
+    }
+
+    static func libre2DirectProblemIsOver(_ problem: Libre2DirectProblem) {
+        guard shouldRemoveNotification(problem) else {
+            return
+        }
+        logger.debug("\(#function) removing the \(problem.rawValue) notification")
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [problem.identifier.rawValue])
+    }
 }

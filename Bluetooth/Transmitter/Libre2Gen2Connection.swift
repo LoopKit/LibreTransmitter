@@ -114,6 +114,7 @@ final class Libre2Gen2Connection {
                 logger.deviceLog("gen2: root keys are installed", type: .connection, to: delegate)
             } catch {
                 logger.deviceLog("gen2: could not download the root keys: \(error.localizedDescription)", type: .error, to: delegate)
+                delegate?.libreDeviceGen2KeysDownloadFailed()
             }
         }
     }

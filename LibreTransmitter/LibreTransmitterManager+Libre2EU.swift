@@ -53,6 +53,10 @@ extension LibreTransmitterManagerV3 {
         return picked
     }
 
+    public func libreDeviceGen2KeysDownloadFailed() {
+        NotificationHelper.libre2DirectProblemSeen(.gen2KeysUnavailable)
+    }
+
     public func libreSensorDidUpdate(with error: LibreError) {
 
         self.logDeviceCommunication("Sensor error \(error)", type: .error)
@@ -89,9 +93,7 @@ extension LibreTransmitterManagerV3 {
               let calibrationData,
               let sensor = UserDefaults.standard.preSelectedSensor else {
             logger.error("calibrationdata, sensor uid or mapping missing, could not continue")
-            
-            
-            
+            NotificationHelper.libre2DirectProblemSeen(.sensorNeedsScan)
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.noCalibrationData))
             }
@@ -103,11 +105,15 @@ extension LibreTransmitterManagerV3 {
         guard mapping.reverseFooterCRC == calibrationData.isValidForFooterWithReverseCRCs &&
                 mapping.uuid == sensor.uuid else {
             logger.error("Calibrationdata was not correct for these bluetooth packets. This is a fatal error, we cannot calibrate without re-pairing")
+            NotificationHelper.libre2DirectProblemSeen(.sensorNeedsScan)
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.noCalibrationData))
             }
             return
         }
+        // The packet was read and this sensor's calibration fits it, so neither problem is there any more
+        NotificationHelper.libre2DirectProblemIsOver(.sensorNeedsScan)
+        NotificationHelper.libre2DirectProblemIsOver(.gen2KeysUnavailable)
 
         // Past its wear limit the sensor's readings are no longer reported, as the official reader
         // stops then too. The FRAM/transmitter path stops on the sensor's own state byte instead.

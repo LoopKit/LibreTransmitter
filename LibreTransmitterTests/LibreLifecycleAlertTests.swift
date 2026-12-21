@@ -330,3 +330,76 @@ final class Libre2LinkHealthTests: XCTestCase {
         XCTAssertEqual(health.restartSpacing, .minutes(15))
     }
 }
+
+final class Libre2DirectProblemNotificationTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func makeDefaults(_ name: String = #function) -> UserDefaults {
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    func testAProblemIsNotifiedOnceItHasLasted() {
+        var state = Libre2DirectProblemState()
+        XCTAssertFalse(state.seen(at: now, persistence: .minutes(10), repeatInterval: .hours(6)))
+        XCTAssertFalse(state.seen(at: now + .minutes(9), persistence: .minutes(10), repeatInterval: .hours(6)))
+        XCTAssertTrue(state.seen(at: now + .minutes(10), persistence: .minutes(10), repeatInterval: .hours(6)))
+        XCTAssertFalse(state.seen(at: now + .minutes(15), persistence: .minutes(10), repeatInterval: .hours(6)))
+        XCTAssertFalse(state.seen(at: now + .hours(6), persistence: .minutes(10), repeatInterval: .hours(6)))
+        XCTAssertTrue(state.seen(at: now + .minutes(10) + .hours(6), persistence: .minutes(10), repeatInterval: .hours(6)))
+    }
+
+    func testAProblemWithoutPersistenceIsNotifiedAtOnce() {
+        var state = Libre2DirectProblemState()
+        XCTAssertTrue(state.seen(at: now, persistence: 0, repeatInterval: .hours(6)))
+    }
+
+    func testAProblemThatEndsAndComesBackIsNotNotifiedSoonerThanTheRepeatInterval() {
+        var state = Libre2DirectProblemState()
+        XCTAssertTrue(state.seen(at: now, persistence: 0, repeatInterval: .hours(6)))
+        XCTAssertTrue(state.isOver())
+        XCTAssertNil(state.since)
+        XCTAssertFalse(state.seen(at: now + .hours(1), persistence: 0, repeatInterval: .hours(6)))
+        XCTAssertTrue(state.seen(at: now + .hours(6), persistence: 0, repeatInterval: .hours(6)))
+    }
+
+    func testOnlyANotifiedOccurrenceIsRemovedWhenItEnds() {
+        var state = Libre2DirectProblemState()
+        XCTAssertFalse(state.isOver())
+        XCTAssertFalse(state.seen(at: now, persistence: .minutes(10), repeatInterval: .hours(6)))
+        XCTAssertFalse(state.isOver())
+
+        XCTAssertTrue(state.seen(at: now, persistence: 0, repeatInterval: .hours(6)))
+        XCTAssertTrue(state.isOver())
+        // Notified before this occurrence began, and not again during it
+        XCTAssertFalse(state.seen(at: now + .hours(1), persistence: 0, repeatInterval: .hours(6)))
+        XCTAssertFalse(state.isOver())
+    }
+
+    func testTheStateIsKeptAcrossCallsAndTheSettingTurnsItOff() {
+        let defaults = makeDefaults()
+        XCTAssertFalse(NotificationHelper.shouldNotify(.sensorNeedsScan, seenAt: now, defaults: defaults))
+        XCTAssertTrue(NotificationHelper.shouldNotify(.sensorNeedsScan, seenAt: now + .minutes(10), defaults: defaults))
+        XCTAssertFalse(NotificationHelper.shouldNotify(.sensorNeedsScan, seenAt: now + .minutes(20), defaults: defaults))
+        XCTAssertTrue(NotificationHelper.shouldRemoveNotification(.sensorNeedsScan, defaults: defaults))
+        XCTAssertFalse(NotificationHelper.shouldRemoveNotification(.sensorNeedsScan, defaults: defaults))
+
+        XCTAssertTrue(NotificationHelper.shouldNotify(.gen2KeysUnavailable, seenAt: now, defaults: defaults))
+        defaults.set(false, forKey: Libre2DirectProblem.gen2KeysUnavailable.settingsKey)
+        XCTAssertFalse(NotificationHelper.shouldNotify(.gen2KeysUnavailable, seenAt: now + .days(1), defaults: defaults))
+    }
+
+    func testEachProblemHasItsOwnSetting() {
+        let keys = Set(Libre2DirectProblem.allCases.map(\.settingsKey))
+        XCTAssertEqual(keys.count, Libre2DirectProblem.allCases.count)
+    }
+
+    func testTheConnectionComesFromTheTransmitterType() {
+        XCTAssertEqual(NotificationConnection(transmitterType: "libre2"), .libre2Direct)
+        XCTAssertEqual(NotificationConnection(transmitterType: "miaomiao"), .transmitter)
+        XCTAssertEqual(NotificationConnection(transmitterType: "bubble"), .transmitter)
+        XCTAssertNil(NotificationConnection(transmitterType: "Unknown"))
+        XCTAssertNil(NotificationConnection(transmitterType: ""))
+    }
+}

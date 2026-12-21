@@ -541,6 +541,21 @@ final class Libre2Gen2RootKeysTests: XCTestCase {
         func libreSensorDidUpdate(with error: LibreError) { errors.append(error) }
         func noLibreTransmitterSelected() {}
         func libreManagerDidRestoreState(found peripherals: [CBPeripheral], connected to: CBPeripheral?) {}
+        var onKeysDownloadFailed: (() -> Void)?
+        func libreDeviceGen2KeysDownloadFailed() { onKeysDownloadFailed?() }
+    }
+
+    func testAFailedKeyDownloadIsReportedSoTheUserCanBeTold() {
+        Libre2Gen2RootKeys.transactionID = ""
+        let sensor = Sensor(uuid: Data([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x07, 0xE0]),
+                            patchInfo: Data([0x2B, 0x0A, 0x39, 0x02, 0xBE, 0xAD]), maxAge: 20160,
+                            keyIndex: 1, streamingAuthData: Data(repeating: 0x5A, count: Libre2Gen2.streamingAuthLength))
+        let spy = ErrorSpy()
+        let failed = expectation(description: "the failed key download is reported")
+        spy.onKeysDownloadFailed = { failed.fulfill() }
+        let connection = Libre2Gen2Connection(sensor: sensor, delegate: spy)
+        wait(for: [failed], timeout: 5)
+        XCTAssertNil(connection.currentHandler())
     }
 
     func testMissingKeysAreReportedToTheUserOncePerConnection() {

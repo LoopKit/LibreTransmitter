@@ -1,6 +1,14 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Battery is running low (%1$@), consider charging your %2$@ device as soon as possible" : {
+      "comment" : "Notification body for a low transmitter battery (1: battery percentage) (2: device name)",
+      "extractionState" : "manual"
+    },
+    "Could not calibrate sensor, invalid calibration data" : {
+      "comment" : "Notification body when the sensor's calibration data is invalid",
+      "extractionState" : "manual"
+    },
     "Could not decrypt sensor contents" : {
       "comment" : "error description for PairingError.decryptionError",
       "localizations" : {
@@ -573,6 +581,18 @@
         }
       }
     },
+    "Delete the CGM and set it up again" : {
+      "comment" : "Notification body when no transmitter is selected",
+      "extractionState" : "manual"
+    },
+    "Detected sensor is invalid: %@" : {
+      "comment" : "Notification body for a sensor in an invalid state (1: sensor state)",
+      "extractionState" : "manual"
+    },
+    "Detected sensor seems not to be a libre 1 sensor!" : {
+      "comment" : "Notification body for a sensor that is not a Libre 1",
+      "extractionState" : "manual"
+    },
     "Dexcom Share" : {
       "comment" : "The title of the Dexcom Share service\n   Title for the CGMManager option",
       "extractionState" : "manual",
@@ -728,6 +748,14 @@
           }
         }
       }
+    },
+    "Establishing initial connection can take up to 4 minutes. Keep your phone unlocked and Loop in the foreground while connecting" : {
+      "comment" : "Notification body when Libre 2 direct setup has finished",
+      "extractionState" : "manual"
+    },
+    "Extracting calibration data from sensor" : {
+      "comment" : "Notification title for extracting the sensor's calibration data",
+      "extractionState" : "manual"
     },
     "g" : {
       "comment" : "The short unit display string for grams",
@@ -1019,8 +1047,28 @@
         }
       }
     },
+    "Invalid libre checksum" : {
+      "comment" : "Notification title for sensor data with invalid CRCs",
+      "extractionState" : "manual"
+    },
+    "Invalid Sensor Detected" : {
+      "comment" : "Notification title for an invalid sensor",
+      "extractionState" : "manual"
+    },
+    "Libre 2 Direct Setup Complete" : {
+      "comment" : "Notification title when Libre 2 direct setup has finished",
+      "extractionState" : "manual"
+    },
+    "Libre sensor was incorrectly read, CRCs were not valid" : {
+      "comment" : "Notification body for sensor data with invalid CRCs",
+      "extractionState" : "manual"
+    },
     "LOW" : {
       "comment" : "Shown instead of a glucose value below the sensor's range",
+      "extractionState" : "manual"
+    },
+    "Low Battery" : {
+      "comment" : "Notification title for a low transmitter battery",
       "extractionState" : "manual"
     },
     "mg/dL" : {
@@ -1467,6 +1515,18 @@
         }
       }
     },
+    "New Sensor Detected" : {
+      "comment" : "Notification title when a new sensor is detected",
+      "extractionState" : "manual"
+    },
+    "No Libre Transmitter Selected" : {
+      "comment" : "Notification title when no transmitter is selected",
+      "extractionState" : "manual"
+    },
+    "No Sensor Detected" : {
+      "comment" : "Notification title when the transmitter finds no sensor",
+      "extractionState" : "manual"
+    },
     "OK" : {
       "comment" : "Sensor state description for the valid state",
       "extractionState" : "manual",
@@ -1772,6 +1832,14 @@
         }
       }
     },
+    "Please wait up to an hour before glucose readings are available." : {
+      "comment" : "Notification body when a new sensor is detected",
+      "extractionState" : "manual"
+    },
+    "Scan Your Sensor Again" : {
+      "comment" : "Notification title when a Libre 2 sensor's readings cannot be used until it is scanned again",
+      "extractionState" : "manual"
+    },
     "Sensor Connection Problem" : {
       "comment" : "Alert title when connecting to a Libre 2 sensor keeps failing",
       "extractionState" : "manual"
@@ -1790,6 +1858,18 @@
     },
     "Sensor Failed" : {
       "comment" : "Alert title when the sensor has failed",
+      "extractionState" : "manual"
+    },
+    "Sensor Keys Needed" : {
+      "comment" : "Notification title when the keys to read a Libre 2 Plus sensor could not be downloaded",
+      "extractionState" : "manual"
+    },
+    "Success!" : {
+      "comment" : "Notification body when the sensor's calibration data was extracted",
+      "extractionState" : "manual"
+    },
+    "This might be an intermittent problem, but please check that your transmitter is tightly secured over your sensor" : {
+      "comment" : "Notification body when the transmitter finds no sensor",
       "extractionState" : "manual"
     },
     "U" : {
@@ -2083,6 +2163,10 @@
       "comment" : "Alert body when connecting to a Libre 2 sensor keeps failing",
       "extractionState" : "manual"
     },
+    "Your phone needs to download keys once to read your sensor, and the download did not work. Connect to Wi-Fi or cellular data. Readings start once the keys are downloaded." : {
+      "comment" : "Notification body when the keys to read a Libre 2 Plus sensor could not be downloaded",
+      "extractionState" : "manual"
+    },
     "Your phone or app is not enabled for NFC communications, which is needed to pair to libre2 sensors" : {
       "comment" : "Recovery suggestion for PairingError.nfcNotSupported",
       "localizations" : {
@@ -2240,6 +2324,10 @@
     },
     "Your sensor has stopped working and is not sending readings. Replace it now. Check your glucose with a meter in the meantime." : {
       "comment" : "Alert body when the sensor has failed",
+      "extractionState" : "manual"
+    },
+    "Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Change Sensor and scan your current sensor." : {
+      "comment" : "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again",
       "extractionState" : "manual"
     }
   },

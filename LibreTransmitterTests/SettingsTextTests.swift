@@ -107,6 +107,7 @@ class SettingsTextTests: XCTestCase {
         XCTAssertNil(SettingsView.connectionWarning(isPaired: true, sessionIsOver: true, status: nil,
                                                     connectionState: BluetoothmanagerState.unauthorized.rawValue))
     }
+
     func testRecentReadingTexts() {
         XCTAssertEqual(RecentReadingText.source(.live), "Live")
         XCTAssertEqual(RecentReadingText.source(.backfill), "Backfill")
@@ -130,4 +131,19 @@ class SettingsTextTests: XCTestCase {
         XCTAssertNil(warning(.resetting))
     }
 
+    func testTheNotificationSectionForTheConnectionInUseComesFirst() {
+        XCTAssertEqual(NotificationSettingsSection.order(for: .libre2Direct), [.libre2Direct, .general, .transmitter])
+        XCTAssertEqual(NotificationSettingsSection.order(for: .transmitter), [.transmitter, .general, .libre2Direct])
+        XCTAssertEqual(NotificationSettingsSection.order(for: nil), [.general, .transmitter, .libre2Direct])
+    }
+
+    func testOnlyTheOtherConnectionsNotificationSectionIsMarkedUnused() {
+        XCTAssertTrue(NotificationSettingsSection.transmitter.isUnused(with: .libre2Direct))
+        XCTAssertTrue(NotificationSettingsSection.libre2Direct.isUnused(with: .transmitter))
+        for section in [NotificationSettingsSection.general, .transmitter, .libre2Direct] {
+            XCTAssertFalse(section.isUnused(with: nil))
+        }
+        XCTAssertFalse(NotificationSettingsSection.general.isUnused(with: .transmitter))
+        XCTAssertFalse(NotificationSettingsSection.libre2Direct.isUnused(with: .libre2Direct))
+    }
 }

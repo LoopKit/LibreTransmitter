@@ -496,7 +496,8 @@ struct SettingsView: View {
             NavigationLink(destination: GlucoseSettingsView().navigationBarTitleDisplayMode(.inline)) {
                 Label(LocalizedString("Glucose Settings", comment: "Title of the glucose settings screen"), systemImage: "slider.horizontal.3")
             }
-            NavigationLink(destination: NotificationSettingsView().navigationBarTitleDisplayMode(.inline)) {
+            NavigationLink(destination: NotificationSettingsView(connection: NotificationConnection(transmitterType: transmitterInfo.transmitterType))
+                .navigationBarTitleDisplayMode(.inline)) {
                 Label(LocalizedString("Notifications", comment: "Title of the notification settings screen"), systemImage: "bell.badge")
             }
             NavigationLink(destination: CalibrationEditView().navigationBarTitleDisplayMode(.inline)) {

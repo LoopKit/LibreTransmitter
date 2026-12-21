@@ -734,6 +734,11 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertNil(GlucoseInfo.outOfRangeText(for: LibreGlucose.rangeCondition(for: 39.5)), "shown as 40")
     }
 
+    func testNewSensorNotificationWaitsAsLongAsTheWarmup() {
+        XCTAssertEqual(GlucoseAlgorithm.warmupInterval, .hours(1))
+        XCTAssertEqual(NotificationHelper.sensorChangeBody, "Please wait up to an hour before glucose readings are available.")
+    }
+
     func testNotificationPermissionProblems() {
         func problem(authorized: Bool = true, alerts: UNNotificationSetting = .enabled, critical: UNNotificationSetting = .notSupported,
                      timeSensitive: UNNotificationSetting = .enabled) -> NotificationPermissionStatus.Problem? {

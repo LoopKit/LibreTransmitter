@@ -43,11 +43,15 @@ public protocol LibreTransmitterDelegate: AnyObject {
     func libreManagerDidRestoreState(found peripherals: [CBPeripheral], connected to: CBPeripheral?)
     /// Libre 2 direct: `failures` connections in a row failed without a packet
     func libreDeviceConnectionKeepsFailing(failures: Int)
+    /// Libre 2 direct, Gen 2: the sensor cannot be read, as its keys are missing and could not be downloaded.
+    /// Can happen on any queue.
+    func libreDeviceGen2KeysDownloadFailed()
 }
 
 extension LibreTransmitterDelegate {
     func noLibreTransmitterSelected() {}
     public func libreDeviceConnectionKeepsFailing(failures: Int) {}
+    public func libreDeviceGen2KeysDownloadFailed() {}
     public func libreManagerDidRestoreState(found peripherals: [CBPeripheral], connected to: CBPeripheral?) {}
 
 }
@@ -93,6 +97,12 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     public func noLibreTransmitterSelected() {
         dispatchToDelegate { manager in
             manager.delegate?.noLibreTransmitterSelected()
+        }
+    }
+
+    public func libreDeviceGen2KeysDownloadFailed() {
+        dispatchToDelegate { manager in
+            manager.delegate?.libreDeviceGen2KeysDownloadFailed()
         }
     }
 

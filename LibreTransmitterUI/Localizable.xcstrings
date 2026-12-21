@@ -840,149 +840,6 @@
         }
       }
     },
-    "Additional notification types" : {
-      "comment" : "Text describing heading for additional notification types for third party transmitters",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أنواع الإشعارات الإضافية"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yderligere meddelelsestyper"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weitere Benachrichtigungseinstellungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipos de notificación adicionales"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Additional notification types"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Types de notifications supplémentaires"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Additional notification types"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Additional notification types"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipi di notifica aggiuntivi"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ytterligere varslingstyper"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andre varslingstyper"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere meldingsinstellingen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dodatkowe typy powiadomień"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Additional notification types"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Additional notification types"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipuri suplimentare de notificări"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дополнительные уведомления"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ďalšie typy oznámení"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ytterligare notistyper"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ek bildirim çeşitleri"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Додаткове сповіщення"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thêm các loại thông báo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "额外的通知类型"
-          }
-        }
-      }
-    },
     "Adds Transmitter Battery" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1277,8 +1134,8 @@
       "comment" : "Settings warning text when neither Time Sensitive Notifications nor Critical Alerts are on",
       "extractionState" : "manual"
     },
-    "Alerts when your sensor is about to expire, has expired or has failed come through Loop's alerts." : {
-      "comment" : "Footer of the notification settings, about the sensor alerts that come through Loop",
+    "All connections" : {
+      "comment" : "Header of the notification settings that apply to every connection type",
       "extractionState" : "manual"
     },
     "Always Notify Glucose" : {
@@ -1424,6 +1281,10 @@
           }
         }
       }
+    },
+    "Always on" : {
+      "comment" : "Value in the notification settings: the notification cannot be turned off",
+      "extractionState" : "manual"
     },
     "Applies a five-point moving average to newly received trend readings." : {
       "comment" : "A description of the glucose smoothing feature.",
@@ -6982,6 +6843,10 @@
         }
       }
     },
+    "Libre 2 direct" : {
+      "comment" : "Header of the notification settings for a Libre 2 sensor connected directly",
+      "extractionState" : "manual"
+    },
     "Libre 2 Setup" : {
       "localizations" : {
         "ar" : {
@@ -7269,6 +7134,10 @@
     },
     "Live" : {
       "comment" : "Source of a recent reading: the newest reading of a packet",
+      "extractionState" : "manual"
+    },
+    "Loop alert" : {
+      "comment" : "Value in the notification settings: the alert comes through Loop's alerts",
       "extractionState" : "manual"
     },
     "Loop's glucose processing and dosing behavior were designed around readings arriving about every five minutes." : {
@@ -8459,6 +8328,10 @@
     },
     "Not Started" : {
       "comment" : "Sensor state on the settings sensor card: the sensor has not been started yet",
+      "extractionState" : "manual"
+    },
+    "Not used with your current connection." : {
+      "comment" : "Footer sentence under the notification settings for the connection type that is not in use",
       "extractionState" : "manual"
     },
     "Notifications" : {
@@ -10915,6 +10788,10 @@
         }
       }
     },
+    "Sensor expiring, expired or failed" : {
+      "comment" : "Row in the notification settings for the sensor lifecycle alerts",
+      "extractionState" : "manual"
+    },
     "Sensor Failed" : {
       "comment" : "Settings warning title when the sensor has failed",
       "extractionState" : "manual"
@@ -10925,6 +10802,14 @@
     },
     "Sensor Footer Checksum" : {
       "comment" : "Row label for the checksum of the sensor data footer",
+      "extractionState" : "manual"
+    },
+    "Sensor keys needed" : {
+      "comment" : "Toggle for the notification that the keys to read a Libre 2 Plus sensor could not be downloaded",
+      "extractionState" : "manual"
+    },
+    "Sensor needs a new scan" : {
+      "comment" : "Toggle for the notification that a Libre 2 sensor must be scanned again",
       "extractionState" : "manual"
     },
     "Sensor not found" : {
@@ -11531,6 +11416,10 @@
       "comment" : "Communication log type for messages sent to the sensor or transmitter",
       "extractionState" : "manual"
     },
+    "Sent for problems that stop readings until you act, at most every 6 hours. Loop alerts you when connecting to the sensor keeps failing." : {
+      "comment" : "Footer of the notification settings for a Libre 2 sensor connected directly",
+      "extractionState" : "manual"
+    },
     "Serial number copied" : {
       "comment" : "Announced when the sensor serial number has been copied",
       "extractionState" : "manual"
@@ -11693,6 +11582,10 @@
     },
     "Settings" : {
       "comment" : "Header of the settings section in settings",
+      "extractionState" : "manual"
+    },
+    "Setup and calibration" : {
+      "comment" : "Row in the notification settings for the setup and calibration notifications",
       "extractionState" : "manual"
     },
     "Share" : {
@@ -12037,6 +11930,10 @@
       "comment" : "Message of the confirmation before deleting the CGM",
       "extractionState" : "manual"
     },
+    "These are always on. Loop's alerts follow Loop's own notification settings." : {
+      "comment" : "Footer of the notification settings that apply to every connection type",
+      "extractionState" : "manual"
+    },
     "This app is not allowed to use Bluetooth, so it cannot get glucose readings. Allow Bluetooth for this app in Settings." : {
       "comment" : "Settings warning text when the app is not allowed to use Bluetooth",
       "extractionState" : "manual"
@@ -12200,6 +12097,10 @@
           }
         }
       }
+    },
+    "Transmitter (MiaoMiao, Bubble …)" : {
+      "comment" : "Header of the notification settings for a transmitter on the sensor",
+      "extractionState" : "manual"
     },
     "Transmitter Type" : {
       "comment" : "Row label for the transmitter type",
