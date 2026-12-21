@@ -231,7 +231,17 @@ extension LibreTransmitterManagerV3 {
         if case .Connected = state {
             lastConnected = Date()
         }
-        
+
+        var searchingChanged = false
+        isScanning.mutate { scanning in
+            searchingChanged = scanning != (state == .Scanning)
+            scanning = state == .Scanning
+        }
+        if searchingChanged {
+            DispatchQueue.main.async { self.updateSensorStatus() }
+        }
+        reportHeartbeatChangeIfNeeded()
+
         return
     }
     

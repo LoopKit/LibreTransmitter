@@ -5,6 +5,7 @@
 //  Copyright © 2026 LoopKit Authors. All rights reserved.
 //
 
+import CoreBluetooth
 import XCTest
 @testable import LibreTransmitter
 import LoopKit
@@ -164,6 +165,73 @@ final class Libre2LinkHealthTests: XCTestCase {
         XCTAssertTrue(health.didDisconnect())
     }
 
+    func testPacketsWakeLoopWhileTheyAreFresh() {
+        XCTAssertEqual(Libre2LinkHealth.heartbeatFreshness, .minutes(3))
+        XCTAssertLessThan(Libre2LinkHealth.heartbeatFreshness, Libre2LinkHealth.silenceThreshold)
+        XCTAssertFalse(Libre2LinkHealth.isFresh(lastPacket: nil, now: now))
+        XCTAssertTrue(Libre2LinkHealth.isFresh(lastPacket: now, now: now))
+        XCTAssertTrue(Libre2LinkHealth.isFresh(lastPacket: now - .minutes(2.9), now: now))
+        XCTAssertFalse(Libre2LinkHealth.isFresh(lastPacket: now - .minutes(3), now: now))
+        XCTAssertTrue(Libre2LinkHealth.isFresh(lastPacket: now + .minutes(1), now: now))
+        XCTAssertFalse(Libre2LinkHealth.isFresh(lastPacket: now + .hours(1), now: now), "the clock set back")
+    }
+
+    func testTheHeartbeatComesFromAFreshLibre2LinkOrATransmitter() {
+        func provides(libre2: Bool = true, lastPacket: Date?) -> Bool {
+            LibreTransmitterManagerV3.providesBLEHeartbeat(isLibre2Direct: libre2, lastPacket: lastPacket, now: now)
+        }
+        XCTAssertTrue(provides(lastPacket: now - .minutes(1)))
+        XCTAssertFalse(provides(lastPacket: now - .minutes(4)))
+        XCTAssertFalse(provides(lastPacket: nil), "not connected or no packet yet")
+        XCTAssertTrue(provides(libre2: false, lastPacket: nil), "a transmitter, as always")
+        XCTAssertTrue(provides(libre2: false, lastPacket: now - .hours(1)))
+    }
+
+    func testConnectionsEndingAgainAndAgainBackOff() {
+        XCTAssertEqual(Libre2ReconnectLoop.maxEnds, 6)
+        XCTAssertEqual(Libre2ReconnectLoop.window, .minutes(10))
+        XCTAssertEqual(Libre2ReconnectLoop.backoff, .minutes(2))
+        var loop = Libre2ReconnectLoop()
+        let waits = (0..<8).map { loop.connectionEnded(at: now + .minutes(Double($0))) }
+        XCTAssertEqual(waits, [0, 0, 0, 0, 0, 0, .minutes(2), .minutes(2)], "more than 6 within 10 minutes")
+
+        // Spread out, they are no loop
+        var spread = Libre2ReconnectLoop()
+        let spreadWaits = (0..<10).map { spread.connectionEnded(at: now + .minutes(2 * Double($0))) }
+        XCTAssertEqual(spreadWaits, Array(repeating: 0, count: 10))
+        XCTAssertEqual(spread.ends.count, 5)
+
+        // Ends dated ahead of a clock set back are forgotten
+        XCTAssertEqual(loop.connectionEnded(at: now - .hours(1)), 0)
+        XCTAssertEqual(loop.ends, [now - .hours(1)])
+    }
+
+    func testDisconnectionsAreClassifiedByTheirError() {
+        XCTAssertEqual(Libre2Disconnection(error: nil), .local)
+        XCTAssertEqual(Libre2Disconnection(error: CBError(.peripheralDisconnected)), .routine)
+        XCTAssertEqual(Libre2Disconnection(error: CBError(.connectionTimeout)), .routine)
+        XCTAssertEqual(Libre2Disconnection(error: NSError(domain: CBErrorDomain, code: CBError.Code.peripheralDisconnected.rawValue)), .routine)
+        XCTAssertEqual(Libre2Disconnection(error: CBError(.encryptionTimedOut)), .failure)
+        XCTAssertEqual(Libre2Disconnection(error: CBError(.connectionFailed)), .failure)
+        XCTAssertEqual(Libre2Disconnection(error: CBATTError(.insufficientAuthentication)), .failure)
+        XCTAssertEqual(Libre2Disconnection(error: NSError(domain: NSPOSIXErrorDomain, code: 7)), .failure)
+    }
+
+    func testARoutineDisconnectionIsNoFailedConnection() {
+        var health = Libre2LinkHealth()
+        for _ in 1...Libre2LinkHealth.failuresBeforeAlert {
+            health.didConnect()
+            XCTAssertFalse(health.didDisconnect(.routine))
+        }
+        XCTAssertEqual(health.failuresWithoutPacket, 0)
+        health.didConnect()
+        XCTAssertFalse(health.didDisconnect(.failure))
+        XCTAssertEqual(health.failuresWithoutPacket, 1)
+        // Failed connection attempts still count
+        XCTAssertFalse(health.didFailToConnect())
+        XCTAssertEqual(health.failuresWithoutPacket, 2)
+    }
+
     func testAPacketEndsTheRunAndADropAfterOneIsNoFailure() {
         var health = Libre2LinkHealth()
         _ = health.didFailToConnect()
@@ -174,5 +242,91 @@ final class Libre2LinkHealthTests: XCTestCase {
         XCTAssertFalse(health.didDisconnect(), "out of range after readings")
         XCTAssertEqual(health.failuresWithoutPacket, 0)
         XCTAssertNil(health.lastPacket)
+    }
+
+    // MARK: Silent-link watchdog
+
+    func testTheWatchdogThresholdsLeaveRoomForNormalReadings() {
+        // Longer than the one-minute packet spacing several times over, and than LibreLoop's 150 seconds
+        XCTAssertEqual(Libre2LinkHealth.silenceThreshold, .minutes(5))
+        XCTAssertGreaterThan(Libre2LinkHealth.silenceThreshold, Features.minimumDirectUpdateInterval(oneMinuteReadingsEnabled: false))
+        XCTAssertLessThan(Libre2LinkHealth.silenceThreshold, LibreTransmitterManagerV3.signalLossInterval)
+        XCTAssertLessThanOrEqual(Libre2LinkHealth.checkInterval, .minutes(1))
+        XCTAssertGreaterThanOrEqual(Libre2LinkHealth.firstRestartSpacing, .minutes(15))
+    }
+
+    func testTheWatchdogActsOnASilentConnection() {
+        var health = Libre2LinkHealth()
+        health.didConnect()
+        XCTAssertFalse(health.shouldRestart(now: now + .hours(1)), "not before the watchdog has seen the connection")
+        health.sawConnection(at: now)
+        health.didReceivePacket(at: now)
+        XCTAssertFalse(health.shouldRestart(now: now + .minutes(4)))
+        XCTAssertTrue(health.shouldRestart(now: now + .minutes(5)))
+        health.didReceivePacket(at: now + .minutes(5))
+        XCTAssertFalse(health.shouldRestart(now: now + .minutes(6)))
+    }
+
+    func testTheWatchdogActsOnAConnectionThatNeverGivesItsFirstPacket() {
+        XCTAssertEqual(Libre2LinkHealth.firstPacketTimeout, .minutes(3))
+        var health = Libre2LinkHealth()
+        health.didConnect()
+        health.sawConnection(at: now)
+        health.sawConnection(at: now + .minutes(1))
+        XCTAssertFalse(health.shouldRestart(now: now + .minutes(2.9)), "time for the Gen 2 handshake")
+        XCTAssertTrue(health.shouldRestart(now: now + .minutes(3)))
+        health.didRestart(at: now + .minutes(3))
+        XCTAssertFalse(health.didDisconnect())
+        XCTAssertEqual(health.failuresWithoutPacket, 1, "counts towards the connection problem alert")
+
+        // The next connection is dropped too, after the spacing between watchdog reconnects
+        health.didConnect()
+        health.sawConnection(at: now + .minutes(4))
+        XCTAssertFalse(health.shouldRestart(now: now + .minutes(10)))
+        XCTAssertTrue(health.shouldRestart(now: now + .minutes(18)))
+
+        // A first packet in time
+        var working = Libre2LinkHealth()
+        working.didConnect()
+        working.sawConnection(at: now)
+        working.didReceivePacket(at: now + .minutes(1))
+        XCTAssertFalse(working.shouldRestart(now: now + .minutes(4)))
+    }
+
+    func testWatchdogReconnectsBackOff() {
+        var health = Libre2LinkHealth()
+        var time = now
+        var restarts: [TimeInterval] = []
+        // A sensor that sends one packet after each reconnect, then goes silent again
+        for _ in 0..<5 {
+            health.didConnect()
+            health.didReceivePacket(at: time)
+            time += .minutes(1)
+            while !health.shouldRestart(now: time) {
+                time += Libre2LinkHealth.checkInterval
+            }
+            restarts.append(time.timeIntervalSince(now))
+            health.didRestart(at: time)
+            _ = health.didDisconnect()
+            XCTAssertEqual(health.failuresWithoutPacket, 1, "the drop counts as a failed connection")
+        }
+        let gaps = zip(restarts.dropFirst(), restarts).map { $0 - $1 }
+        XCTAssertEqual(gaps, [.minutes(15), .minutes(30), .hours(1), .hours(1)])
+    }
+
+    func testTheBackOffStartsOverAfterAQuietSpell() {
+        var health = Libre2LinkHealth()
+        health.didReceivePacket(at: now)
+        health.didRestart(at: now + .minutes(5))
+        health.didReceivePacket(at: now + .minutes(6))
+        health.didRestart(at: now + .minutes(25))
+        XCTAssertEqual(health.restartSpacing, .minutes(30))
+
+        let later = now + .hours(5)
+        health.didReceivePacket(at: later)
+        XCTAssertTrue(health.shouldRestart(now: later + .minutes(5)))
+        health.didRestart(at: later + .minutes(5))
+        XCTAssertEqual(health.restartsInRun, 1)
+        XCTAssertEqual(health.restartSpacing, .minutes(15))
     }
 }

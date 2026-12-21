@@ -350,6 +350,28 @@ class SensorSessionTests: XCTestCase {
         XCTAssertTrue(recorder.deletionRequested)
     }
 
+    /// The proxy delivers on its delegate queue
+    private func waitUntil(_ condition: @escaping () -> Bool) {
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: 5)
+    }
+
+    func testScanningIsReportedAsSearchingForASensor() {
+        let (manager, recorder) = pairedManager()
+        XCTAssertFalse(manager.isSearchingForSensor)
+        manager.updateSensorStatus()
+        waitUntil { !recorder.statuses.isEmpty }
+        let reported = recorder.statuses.count
+
+        manager.libreDeviceStateChanged(.Scanning)
+        XCTAssertTrue(manager.isSearchingForSensor)
+        waitUntil { recorder.statuses.count == reported + 1 }
+
+        manager.libreDeviceStateChanged(.Scanning)
+        manager.libreDeviceStateChanged(.Connecting)
+        XCTAssertFalse(manager.isSearchingForSensor)
+        waitUntil { recorder.statuses.count == reported + 2 }
+    }
+
 
     func testEventsDatedInTheFutureAreDroppedAndThoseJustAheadDatedNow() {
         let now = Date()

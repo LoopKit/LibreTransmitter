@@ -390,6 +390,16 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     private let reportedSensorStatus = Locked<SensorHUDStatus?>(nil)
     /// The CGM manager status observers were last told about
     private let reportedCGMStatus = Locked<CGMManagerStatus?>(nil)
+    /// The `isSearchingForSensor` observers were last told about
+    private let reportedSearching = Locked(false)
+    /// Whether Bluetooth is scanning, from the latest connection state
+    let isScanning = Locked(false)
+
+    /// Bluetooth scans only when there is no known sensor or transmitter to connect to, so while it
+    /// scans it looks for one it has not connected to yet
+    public var isSearchingForSensor: Bool {
+        isScanning.value
+    }
     /// Signal loss starts without a reading, so the status is checked every minute too
     private var sensorStatusTimer: AnyCancellable?
     /// The state byte of the newest sensor data with valid CRCs from a transmitter; nil for Libre 2 direct
@@ -620,7 +630,45 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
     public let appURL: URL? = nil // URL(string: "spikeapp://")
 
-    public let providesBLEHeartbeat = true
+    /// Whether the connection is a Libre 2 sensor's own: as the proxy sees it, or before there is one, a
+    /// sensor paired or being paired over NFC. Transmitters work and are logged as they always were.
+    var servesLibre2Direct: Bool {
+        proxy?.servesLibre2Direct ?? (UserDefaults.standard.preSelectedUid != nil || SelectionState.shared.selectedUID != nil)
+    }
+
+    public var providesBLEHeartbeat: Bool {
+        Self.providesBLEHeartbeat(isLibre2Direct: servesLibre2Direct, lastPacket: proxy?.lastPacket, now: Date())
+    }
+
+    /// Whether the sensor or transmitter wakes Loop, so Loop does not have the pump do it: a Libre 2 sensor
+    /// connected directly only while its packets come (see `Libre2LinkHealth.heartbeatFreshness`), so not
+    /// before its first. Otherwise always, as it always was for transmitters.
+    static func providesBLEHeartbeat(isLibre2Direct: Bool, lastPacket: Date?, now: Date) -> Bool {
+        !isLibre2Direct || Libre2LinkHealth.isFresh(lastPacket: lastPacket, now: now)
+    }
+
+    private let reportedHeartbeat = Locked<Bool?>(nil)
+
+    /// Loop reads `providesBLEHeartbeat` only when it gets a reading result or becomes active, so a change
+    /// is told with an empty result
+    func reportHeartbeatChangeIfNeeded() {
+        let provides = providesBLEHeartbeat
+        var changed = false
+        reportedHeartbeat.mutate { reported in
+            changed = reported != nil && reported != provides
+            reported = provides
+        }
+        guard changed else {
+            return
+        }
+        logDeviceCommunication(provides ? "Packets arrive, Loop needs no heartbeat from the pump"
+                                        : "No recent packets, Loop may use the pump's heartbeat",
+                               type: .connection)
+        delegate.notify { delegate in
+            await delegate?.cgmManager(self, hasNew: .noData)
+        }
+    }
+
     public let providesOwnGlucoseAlerts = false
 
     public var shouldSyncToRemoteService: Bool {
@@ -672,11 +720,26 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         lastConnected = nil
         lastDirectUpdate = nil
         hasDeliveredReading = false
+
+        // The proxy's own state change arrives after its delegate is cleared, so it can't end the search.
+        var wasSearching = false
+        isScanning.mutate { scanning in
+            wasSearching = scanning
+            scanning = false
+        }
+        if wasSearching {
+            DispatchQueue.main.async { self.updateSensorStatus() }
+        }
     }
     
     open func establishProxy() {
         logger.debug("LibreTransmitterManager establishProxy called")
 
+        // Libre 2 direct: one proxy at a time, as each has a central manager with the same restore identifier
+        if let proxy, proxy.servesLibre2Direct {
+            proxy.disconnectManually()
+            proxy.delegate = nil
+        }
         proxy = LibreTransmitterProxyManager()
         proxy?.delegate = self
     }
@@ -1006,6 +1069,11 @@ extension LibreTransmitterManagerV3 {
             cgmStatusChanged = reported != cgmStatus
             reported = cgmStatus
         }
+        let searching = isSearchingForSensor
+        reportedSearching.mutate { reported in
+            cgmStatusChanged = cgmStatusChanged || reported != searching
+            reported = searching
+        }
         recordSensorEndIfNeeded(status: status)
         updateLifecycleAlerts(status: status)
         if hudChanged || cgmStatusChanged {
@@ -1018,6 +1086,7 @@ extension LibreTransmitterManagerV3 {
             }
         }
         recordSensorIssueIfNeeded(status: status)
+        reportHeartbeatChangeIfNeeded()
     }
 
     /// Records a sensor issue event when the sensor fails or is not found, once per issue, and

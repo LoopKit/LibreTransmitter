@@ -119,8 +119,30 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         didSet {
 
             logger.debug("activePlugin changed from \(oldValue.debugDescription) to \(self.activePlugin.debugDescription)")
-
+            lockedIsLibre2Direct.value = activePlugin is Libre2DirectTransmitter
+            lockedHasActivePlugin.value = activePlugin != nil
+            updateSilentLinkWatchdog()
         }
+    }
+
+    /// Whether this is a Libre 2 sensor connected directly: the device in use is one, or, before there is
+    /// one, a sensor paired over NFC waits to be found. Only these get the watchdog, the coalesced reconnect
+    /// and the detailed connection log; a transmitter's connection works and is logged as it always has.
+    /// Safe to read on any queue.
+    var servesLibre2Direct: Bool {
+        hasActivePlugin ? isLibre2Direct : UserDefaults.standard.preSelectedUid != nil
+    }
+
+    private let lockedHasActivePlugin = Locked(false)
+    /// Whether a sensor or transmitter has been chosen to connect to, safe to read on any queue
+    var hasActivePlugin: Bool {
+        lockedHasActivePlugin.value
+    }
+
+    private let lockedIsLibre2Direct = Locked(false)
+    /// Whether the device in use is a Libre 2 sensor connected directly, safe to read on any queue
+    var isLibre2Direct: Bool {
+        lockedIsLibre2Direct.value
     }
 
     var activePluginType: LibreTransmitterProxyProtocol.Type? {
@@ -141,7 +163,28 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
     var sensorData: SensorData?
 
-    private var linkHealth = Libre2LinkHealth()
+    private var linkHealth = Libre2LinkHealth() {
+        didSet { lockedLastPacket.value = linkHealth.lastPacket }
+    }
+    private let lockedLastPacket = Locked<Date?>(nil)
+    /// The last packet on the current connection, nil without one, safe to read on any queue
+    var lastPacket: Date? {
+        lockedLastPacket.value
+    }
+    private var silentLinkTimer: DispatchSourceTimer?
+    /// Whether the watchdog checks the connection, on the manager queue
+    var isSilentLinkWatchdogRunning: Bool {
+        silentLinkTimer != nil
+    }
+    private var reconnectLoop = Libre2ReconnectLoop()
+    /// The delayed reconnect waiting to run, on the manager queue
+    private var pendingReconnect: DispatchWorkItem?
+
+    /// A connection made or ended another way makes a waiting reconnect stale
+    private func cancelPendingReconnect() {
+        pendingReconnect?.cancel()
+        pendingReconnect = nil
+    }
 
     public var identifier: UUID? {
         peripheral?.identifier
@@ -198,6 +241,63 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             let restoreID = "LibreTransmitterBluetoothRestoreIdentifierKey"
             centralManager = CBCentralManager(delegate: self, queue: managerQueue, options: [CBCentralManagerOptionShowPowerAlertKey: true, CBCentralManagerOptionRestoreIdentifierKey: restoreID])
         }
+        var earlier = 0
+        Self.restorableCentrals.mutate { centrals in
+            earlier = centrals.allObjects.count
+            centrals.add(centralManager)
+        }
+        if earlier > 0 {
+            logger.info("\(earlier) earlier Bluetooth central manager(s) with the same restore identifier still in memory")
+        }
+    }
+
+    /// The central managers created with the restore identifier, held weakly: iOS expects one at a time
+    private static let restorableCentrals = Locked(NSHashTable<CBCentralManager>.weakObjects())
+
+    /// The watchdog runs only while the device is a Libre 2 sensor connected directly, until the proxy is
+    /// discarded
+    private func updateSilentLinkWatchdog() {
+        guard activePlugin is Libre2DirectTransmitter, !wantsToTerminate else {
+            silentLinkTimer?.cancel()
+            silentLinkTimer = nil
+            return
+        }
+        if silentLinkTimer == nil {
+            startSilentLinkWatchdog()
+        }
+    }
+
+    private func startSilentLinkWatchdog() {
+        let timer = DispatchSource.makeTimerSource(queue: managerQueue)
+        timer.schedule(deadline: .now() + Libre2LinkHealth.checkInterval, repeating: Libre2LinkHealth.checkInterval,
+                       leeway: .seconds(10))
+        timer.setEventHandler { [weak self] in
+            self?.checkSilentLink(now: Date())
+        }
+        timer.resume()
+        silentLinkTimer = timer
+    }
+
+    /// Libre 2 direct only: a sensor still connected that has stopped sending, or never sent its first packet,
+    /// is disconnected, and the usual reconnect after a disconnection connects it again. Never once the user
+    /// has disconnected, which pairing a new sensor over NFC does first.
+    private func checkSilentLink(now: Date) {
+        dispatchPrecondition(condition: .onQueue(managerQueue))
+        guard activePlugin is Libre2DirectTransmitter, !wantsToTerminate, state != .DisconnectingDueToButtonPress,
+              let peripheral, peripheral.state == .connected else {
+            return
+        }
+        linkHealth.sawConnection(at: now)
+        guard linkHealth.shouldRestart(now: now) else {
+            return
+        }
+        if let lastPacket = linkHealth.lastPacket {
+            logger.error("No data from the sensor for \(Int(now.timeIntervalSince(lastPacket) / 60)) minutes although it is connected, reconnecting")
+        } else {
+            logger.error("No data from the sensor since it connected, reconnecting")
+        }
+        linkHealth.didRestart(at: now)
+        centralManager.cancelPeripheralConnection(peripheral)
     }
 
     func scanForDevices() {
@@ -240,6 +340,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     private func connect(force forceConnect: Bool = false, advertisementData: [String: Any]?) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
         logger.debug("connect while state: \(String(describing: self.state.rawValue))")
+        cancelPendingReconnect()
         if centralManager.isScanning {
             centralManager.stopScan()
         }
@@ -281,6 +382,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         logger.debug("Disconnect manually while state \(String(describing: self.state))" )
 
         managerQueue.sync {
+            cancelPendingReconnect()
             switch self.state {
             case .Connected, .Connecting, .Notifying, .Scanning:
                 self.state = .DisconnectingDueToButtonPress  // to avoid reconnect in didDisconnetPeripheral
@@ -296,6 +398,15 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             }
             if let peripheral {
                 centralManager.cancelPeripheralConnection(peripheral)
+            }
+            // Libre 2 direct: the manager discards the proxy after this, so nothing it started may act later,
+            // and its central manager, which has the restore identifier a new proxy uses too, gets no more events
+            if servesLibre2Direct {
+                wantsToTerminate = true
+                silentLinkTimer?.cancel()
+                silentLinkTimer = nil
+                peripheral?.delegate = nil
+                centralManager.delegate = nil
             }
         }
     }
@@ -579,6 +690,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             central.stopScan()
         }
         state = .Connected
+        cancelPendingReconnect()
         linkHealth.didConnect()
         // self.lastConnectedIdentifier = peripheral.identifier.uuidString
         // Discover all Services. This might be helpful if writing is needed some time
@@ -604,15 +716,24 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         let withDelay = self.activePluginType?.requiresDelayedReconnect == true
         if withDelay {
             delayedReconnect()
-        } else {
-            reconnectImmediately()
+            return
         }
+        if activePlugin is Libre2DirectTransmitter {
+            let wait = reconnectLoop.connectionEnded(at: Date())
+            if wait > 0 {
+                logger.info("More than \(Libre2ReconnectLoop.maxEnds) connections ended within \(Int(Libre2ReconnectLoop.window / 60)) minutes, waiting before connecting again")
+                libre2DelayedReconnect(wait)
+                return
+            }
+        }
+        reconnectImmediately()
     }
 
     private func reconnectImmediately() {
         self.connect(advertisementData: nil)
     }
 
+    /// For the transmitters that need it (`requiresDelayedReconnect`)
     private func delayedReconnect(_ seconds: Double = 7) {
         state = .DelayedReconnect
 
@@ -628,14 +749,34 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         }
     }
 
+    /// Libre 2 direct, backing off from a reconnect loop: one delayed reconnect at a time, a later request
+    /// while one waits is part of the same one, and a connection made or ended another way cancels it
+    private func libre2DelayedReconnect(_ seconds: TimeInterval) {
+        state = .DelayedReconnect
+
+        guard pendingReconnect == nil else {
+            logger.debug("Already reconnecting soon")
+            return
+        }
+        logger.debug("Reconnecting in \(Int(seconds)) seconds")
+        self.reset()
+        let reconnect = DispatchWorkItem { [weak self] in
+            self?.pendingReconnect = nil
+            self?.connect(advertisementData: nil)
+        }
+        pendingReconnect = reconnect
+        managerQueue.asyncAfter(deadline: .now() + seconds, execute: reconnect)
+    }
+
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
 
         logger.debug("Did disconnect peripheral while state: \(String(describing: self.state.rawValue)))")
+        let ending = Libre2Disconnection(error: error)
         if let error {
             logger.error("Did disconnect peripheral error: \(error.localizedDescription)")
         }
-        if linkHealth.didDisconnect(), state != .DisconnectingDueToButtonPress {
+        if linkHealth.didDisconnect(ending), state != .DisconnectingDueToButtonPress {
             reportConnectionProblem()
         }
 
@@ -799,6 +940,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     }
 
     deinit {
+        silentLinkTimer?.cancel()
         self.activePlugin = nil
         self.delegate = nil
         logger.debug("miaomiaomanager deinit called")

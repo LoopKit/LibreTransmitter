@@ -68,6 +68,7 @@ extension LibreTransmitterManagerV3 {
     public func libreSensorDidUpdate(with bleData: Libre2.LibreBLEResponse, and Device: LibreTransmitterMetadata) {
         self.logger.debug("got sensordata: \(String(describing: bleData))")
         connectionProblemIsOver()
+        reportHeartbeatChangeIfNeeded()
         let typeDesc = Device.sensorType().debugDescription
 
         let now = Date()
