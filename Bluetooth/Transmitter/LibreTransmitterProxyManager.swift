@@ -52,6 +52,23 @@ extension LibreTransmitterDelegate {
 
 }
 
+extension Logger {
+    /// Logs `message` here and through `deviceLog`, to the communication log and Loop's device log.
+    /// Never pass key material: identifiers are fine, the communication log hides them.
+    func deviceLog(_ message: String, type: DeviceLogEntryType, to deviceLog: ((String, DeviceLogEntryType) -> Void)?) {
+        if type == .error {
+            error("\(message)")
+        } else {
+            info("\(message)")
+        }
+        deviceLog?(message, type)
+    }
+
+    func deviceLog(_ message: String, type: DeviceLogEntryType, to delegate: LibreTransmitterDelegate?) {
+        deviceLog(message, type: type, to: delegate.map { delegate in { delegate.libreDeviceLogMessage(payload: $0, type: $1) } })
+    }
+}
+
 public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate, LibreTransmitterDelegate {
    
     
@@ -155,7 +172,12 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     }
 
     fileprivate lazy var logger = Logger(forType: Self.self)
-    var metadata: LibreTransmitterMetadata?
+    private let lockedMetadata = Locked<LibreTransmitterMetadata?>(nil)
+    /// Written on the manager queue, read on any queue: the communication log reads its MAC address
+    var metadata: LibreTransmitterMetadata? {
+        get { lockedMetadata.value }
+        set { lockedMetadata.value = newValue }
+    }
 
     var centralManager: CBCentralManager!
     var peripheral: CBPeripheral?
@@ -225,6 +247,17 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         self.state.rawValue
     }
 
+    /// Libre 2 direct: `message` to os.log, the communication log and Loop's device log. For a transmitter
+    /// `otherwise` runs instead, which logs what was always logged there, if anything.
+    private func deviceLog(_ message: @autoclosure () -> String, type: DeviceLogEntryType = .connection,
+                           otherwise: () -> Void = {}) {
+        if servesLibre2Direct {
+            logger.deviceLog(message(), type: type, to: self)
+        } else {
+            otherwise()
+        }
+    }
+
     public func dispatchToDelegate( _ closure :@escaping  (_ aself: LibreTransmitterProxyManager) -> Void ) {
         delegateQueue.async { [weak self] in
             if let self {
@@ -235,9 +268,17 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
     // MARK: - Methods
 
-    override init() {
+    override convenience init() {
+        self.init(startsBluetooth: true)
+    }
+
+    /// Without Bluetooth for tests: state restoration needs an app with the bluetooth-central background mode
+    init(startsBluetooth: Bool) {
         super.init()
         logger.debug("LibreTransmitterProxyManager called")
+        guard startsBluetooth else {
+            return
+        }
         managerQueue.sync {
             let restoreID = "LibreTransmitterBluetoothRestoreIdentifierKey"
             centralManager = CBCentralManager(delegate: self, queue: managerQueue, options: [CBCentralManagerOptionShowPowerAlertKey: true, CBCentralManagerOptionRestoreIdentifierKey: restoreID])
@@ -248,7 +289,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             centrals.add(centralManager)
         }
         if earlier > 0 {
-            logger.info("\(earlier) earlier Bluetooth central manager(s) with the same restore identifier still in memory")
+            deviceLog("\(earlier) earlier Bluetooth central manager(s) with the same restore identifier still in memory")
         }
     }
 
@@ -293,9 +334,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             return
         }
         if let lastPacket = linkHealth.lastPacket {
-            logger.error("No data from the sensor for \(Int(now.timeIntervalSince(lastPacket) / 60)) minutes although it is connected, reconnecting")
+            deviceLog("No data from the sensor for \(Int(now.timeIntervalSince(lastPacket) / 60)) minutes although it is connected, reconnecting", type: .error)
         } else {
-            logger.error("No data from the sensor since it connected, reconnecting")
+            deviceLog("No data from the sensor since it connected, reconnecting", type: .error)
         }
         linkHealth.didRestart(at: now)
         centralManager.cancelPeripheralConnection(peripheral)
@@ -324,7 +365,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             // Here we optimize by scanning only for relevant services
             // However, this doesn't work correctly with both miaomiao and bubble
             let services = LibreTransmitters.all.getServicesForDiscovery()
-            logger.debug("Scanning for specific services: \(String(describing: services.map { $0.uuidString }))")
+            deviceLog("Scanning for devices with services \(services.map(\.uuidString).joined(separator: ", "))") {
+                logger.debug("Scanning for specific services: \(String(describing: services.map { $0.uuidString }))")
+            }
             centralManager.scanForPeripherals(withServices: services, options: nil)
 
         }
@@ -347,7 +390,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         }
         if state == .DisconnectingDueToButtonPress && !forceConnect {
 
-            logger.debug("Connect aborted, user has actively disconnected and a reconnect was not forced")
+            deviceLog("Not connecting: disconnected by the user") {
+                logger.debug("Connect aborted, user has actively disconnected and a reconnect was not forced")
+            }
             return
         }
 
@@ -358,7 +403,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
                 // when reaching this part,
                 // we are sure the peripheral is reconnecting and therefore needs reset
 
-                logger.debug("Connecting to known device with known plugin")
+                deviceLog("Connecting to \(peripheral.name ?? "the device") again") {
+                    logger.debug("Connecting to known device with known plugin")
+                }
 
                 self.reset()
 
@@ -367,12 +414,15 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             } else if let plugin = LibreTransmitters.getSupportedPlugins(peripheral)?.first {
                 self.activePlugin = plugin.init(delegate: self, advertisementData: advertisementData)
 
-                logger.debug("Connecting to new device with known plugin")
+                deviceLog("Connecting to \(peripheral.name ?? "a new device") as \(plugin.shortTransmitterName)") {
+                    logger.debug("Connecting to new device with known plugin")
+                }
 
                 // only connect to devices we can support (i.e. devices that has a suitable plugin)
                 centralManager.connect(peripheral, options: nil)
                 state = .Connecting
             } else {
+                deviceLog("Not connecting to \(peripheral.name ?? "the device"): no supported transmitter", type: .error)
                 state = .UnknownDevice
             }
         }
@@ -416,7 +466,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
      public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
-        logger.debug("Central Manager did update state to \(String(describing: central.state.rawValue))")
+        deviceLog("Bluetooth is \(Self.describe(central.state))", type: [.poweredOn, .poweredOff].contains(central.state) ? .connection : .error) {
+            logger.debug("Central Manager did update state to \(String(describing: central.state.rawValue))")
+        }
 
         switch central.state {
         case .poweredOff:
@@ -426,7 +478,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             state = central.state == .unauthorized ? .unauthorized : .Unassigned
 
             if central.state == .resetting, let peripheral = self.peripheral {
-                logger.debug("Central Manager resetting, will cancel peripheral connection")
+                deviceLog("Bluetooth is resetting, cancelling the connection") {
+                    logger.debug("Central Manager resetting, will cancel peripheral connection")
+                }
                 central.cancelPeripheralConnection(peripheral)
                 self.peripheral = nil
             }
@@ -449,10 +503,15 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
                 // do not scan if already connected
                 switch peripheral.state {
                 case .disconnected, .disconnecting:
-                    logger.debug("Central Manager was powered on, peripheral state is disconnecting")
+                    deviceLog("Bluetooth is on, connecting to \(peripheral.name ?? "the device")") {
+                        logger.debug("Central Manager was powered on, peripheral state is disconnecting")
+                    }
                     self.connect(advertisementData: nil)
                 case .connected, .connecting:
-                    logger.debug("Central Manager was powered on, peripheral state is connected/connecting, renewing plugin")
+                    // Logged once the plugin is known: a restored connection has none yet
+                    if !servesLibre2Direct {
+                        logger.debug("Central Manager was powered on, peripheral state is connected/connecting, renewing plugin")
+                    }
 
                     // This is necessary
                     // Normally the connect() method would have set the correct plugin,
@@ -470,11 +529,14 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
                         }
                     }
+                    deviceLog("Bluetooth is on and \(peripheral.name ?? "the device") is still \(peripheral.state == .connected ? "connected" : "connecting"), discovering its services again")
 
                     if let serviceUUIDs, !serviceUUIDs.isEmpty {
                         peripheral.discoverServices(serviceUUIDs) // good practice to just discover the services, needed
                     } else {
-                        logger.debug("Central Manager was powered on, could not discover services")
+                        deviceLog("Bluetooth is on, but there is no transmitter type to discover services for", type: .error) {
+                            logger.debug("Central Manager was powered on, could not discover services")
+                        }
 
                     }
 
@@ -487,11 +549,14 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
                    let uuid = UUID(uuidString: preselected),
                    let newPeripheral = centralManager.retrievePeripherals(withIdentifiers: [uuid]).first,
                    let plugin = LibreTransmitters.getSupportedPlugins(newPeripheral)?.first {
-                    logger.debug("Central Manager was powered on, directly connecting to already known peripheral \(newPeripheral): \(String(describing: self.state))")
+                    if !(plugin is Libre2DirectTransmitter.Type) {
+                        logger.debug("Central Manager was powered on, directly connecting to already known peripheral \(newPeripheral): \(String(describing: self.state))")
+                    }
                     self.peripheral = newPeripheral
                     self.peripheral?.delegate = self
 
                     self.activePlugin = plugin.init(delegate: self, advertisementData: nil)
+                    deviceLog("Bluetooth is on, connecting directly to the known device \(newPeripheral.name ?? newPeripheral.identifier.uuidString)")
 
                     managerQueue.async {
                         self.state = .Connecting
@@ -515,6 +580,8 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     public func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
         logger.debug("Central Manager will restore state to \(String(describing: dict.debugDescription))")
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]
+        deviceLog("iOS restored the Bluetooth state with \(restored?.count ?? 0) device(s)")
 
         guard self.peripheral == nil else {
             logger.debug("Central Manager tried to restore state while already connected")
@@ -527,7 +594,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         }
 
         guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] else {
-            logger.debug("Central Manager tried to restore state but no peripheral found")
+            deviceLog("No device to restore, scanning") {
+                logger.debug("Central Manager tried to restore state but no peripheral found")
+            }
             self.scanForDevices()
             return
         }
@@ -539,6 +608,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         let restorablePeripheral = peripherals.first(where: { $0.identifier.uuidString == preselected })
 
         guard let peripheral = restorablePeripheral else {
+            deviceLog("The selected device was not among the restored ones")
             return
         }
 
@@ -547,14 +617,20 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
         switch peripheral.state {
         case .disconnected, .disconnecting:
-            logger.debug("Central Manager tried to restore state from disconnected peripheral")
+            deviceLog("Restored \(peripheral.name ?? "the device") disconnected, connecting") {
+                logger.debug("Central Manager tried to restore state from disconnected peripheral")
+            }
             state = .Disconnected
             self.connect(advertisementData: nil)
         case .connecting:
-            logger.debug("Central Manager tried to restore state from connecting peripheral")
+            deviceLog("Restored \(peripheral.name ?? "the device") while connecting") {
+                logger.debug("Central Manager tried to restore state from connecting peripheral")
+            }
             state = .Connecting
         case .connected:
-            logger.debug("Central Manager tried to restore state from connected peripheral, letting centralManagerDidUpdateState() do the rest of the job")
+            deviceLog("Restored \(peripheral.name ?? "the device") connected") {
+                logger.debug("Central Manager tried to restore state from connected peripheral, letting centralManagerDidUpdateState() do the rest of the job")
+            }
             // the idea here is to let centralManagerDidUpdateState() do the heavy lifting
             // after all, we did assign the periheral.delegate to self earlier
 
@@ -643,7 +719,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
              }
              
              if !verified {
-                 logger.debug("verification failed, not connecting")
+                 // Searching by UID is only done for a Libre 2 sensor paired over NFC
+                 logger.deviceLog("Found \(peripheral.name ?? "a device"), but it is not the paired sensor, not connecting",
+                                  type: .connection, to: self)
                  return
              }
 
@@ -653,7 +731,8 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
 
 
-            logger.debug("Did connect to preselected \(String(describing: peripheral.name)) with identifier \(String(describing: peripheral.identifier.uuidString)) and uid \(selectedUid.hex)")
+            logger.deviceLog("Found the paired sensor as \(peripheral.name ?? "a device") with identifier \(peripheral.identifier.uuidString)",
+                             type: .connection, to: self)
             self.peripheral = peripheral
 
             self.connect(force: true, advertisementData: advertisementData)
@@ -664,17 +743,21 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
 
         if let preselected = UserDefaults.standard.preSelectedDevice {
             if peripheral.identifier.uuidString == preselected {
-                logger.debug("Did connect to preselected \(String(describing: peripheral.name)) with identifier \(String(describing: peripheral.identifier.uuidString))")
+                deviceLog("Found the selected device \(peripheral.name ?? peripheral.identifier.uuidString)") {
+                    logger.debug("Did connect to preselected \(String(describing: peripheral.name)) with identifier \(String(describing: peripheral.identifier.uuidString))")
+                }
                 self.peripheral = peripheral
 
                 self.connect(force: true, advertisementData: advertisementData)
             } else {
-                logger.info(
-                """
-                Did not connect to \(String(describing: peripheral.name)),
-                with identifier \(String(describing: peripheral.identifier.uuidString)),
-                because another device with identifier \(preselected) was selected
-                """)
+                deviceLog("Found \(peripheral.name ?? peripheral.identifier.uuidString), not connecting: another device is selected") {
+                    logger.info(
+                    """
+                    Did not connect to \(String(describing: peripheral.name)),
+                    with identifier \(String(describing: peripheral.identifier.uuidString)),
+                    because another device with identifier \(preselected) was selected
+                    """)
+                }
             }
 
             return
@@ -686,7 +769,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
 
-        logger.debug("Did connect peripheral while state \(String(describing: self.state.rawValue)) with name: \(String(describing: peripheral.name))")
+        deviceLog("Connected to \(peripheral.name ?? "the device")") {
+            logger.debug("Did connect peripheral while state \(String(describing: self.state.rawValue)) with name: \(String(describing: peripheral.name))")
+        }
         if central.isScanning {
             central.stopScan()
         }
@@ -701,9 +786,11 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
 
-        logger.debug("Did fail to connect peripheral while state: \(String(describing: self.state.rawValue))")
-        if let error {
-            logger.error("Did fail to connect peripheral error: \(error.localizedDescription)")
+        deviceLog("Could not connect to \(peripheral.name ?? "the device")\(error.map { ": \($0.localizedDescription)" } ?? "")", type: .error) {
+            logger.debug("Did fail to connect peripheral while state: \(String(describing: self.state.rawValue))")
+            if let error {
+                logger.error("Did fail to connect peripheral error: \(error.localizedDescription)")
+            }
         }
         state = .Disconnected
         if linkHealth.didFailToConnect() {
@@ -722,7 +809,8 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         if activePlugin is Libre2DirectTransmitter {
             let wait = reconnectLoop.connectionEnded(at: Date())
             if wait > 0 {
-                logger.info("More than \(Libre2ReconnectLoop.maxEnds) connections ended within \(Int(Libre2ReconnectLoop.window / 60)) minutes, waiting before connecting again")
+                deviceLog("More than \(Libre2ReconnectLoop.maxEnds) connections ended within "
+                          + "\(Int(Libre2ReconnectLoop.window / 60)) minutes, waiting before connecting again")
                 libre2DelayedReconnect(wait)
                 return
             }
@@ -731,6 +819,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     }
 
     private func reconnectImmediately() {
+        deviceLog("Reconnecting now")
         self.connect(advertisementData: nil)
     }
 
@@ -756,10 +845,10 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         state = .DelayedReconnect
 
         guard pendingReconnect == nil else {
-            logger.debug("Already reconnecting soon")
+            deviceLog("Already reconnecting soon")
             return
         }
-        logger.debug("Reconnecting in \(Int(seconds)) seconds")
+        deviceLog("Reconnecting in \(Int(seconds)) seconds")
         self.reset()
         let reconnect = DispatchWorkItem { [weak self] in
             self?.pendingReconnect = nil
@@ -772,10 +861,19 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
 
-        logger.debug("Did disconnect peripheral while state: \(String(describing: self.state.rawValue)))")
         let ending = Libre2Disconnection(error: error)
-        if let error {
-            logger.error("Did disconnect peripheral error: \(error.localizedDescription)")
+        if servesLibre2Direct {
+            if let error {
+                deviceLog("Disconnected from \(peripheral.name ?? "the device"): \(error.localizedDescription)",
+                          type: ending == .routine ? .connection : .error)
+            } else {
+                deviceLog("Disconnected from \(peripheral.name ?? "the device")")
+            }
+        } else {
+            logger.debug("Did disconnect peripheral while state: \(String(describing: self.state.rawValue)))")
+            if let error {
+                logger.error("Did disconnect peripheral error: \(error.localizedDescription)")
+            }
         }
         if linkHealth.didDisconnect(ending), state != .DisconnectingDueToButtonPress {
             reportConnectionProblem()
@@ -800,8 +898,11 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         dispatchPrecondition(condition: .onQueue(managerQueue))
         logger.debug("Did discover services. is plugin nil? \((self.activePlugin == nil ? "nil" : "not nil"))")
         if let error {
-            logger.error("Did discover services error: \(error.localizedDescription)")
+            deviceLog("Could not discover services: \(error.localizedDescription)", type: .error) {
+                logger.error("Did discover services error: \(error.localizedDescription)")
+            }
         }
+        deviceLog("Found services: \((peripheral.services ?? []).map(\.uuid.uuidString).joined(separator: ", "))")
 
         if let services = peripheral.services {
             for service in services {
@@ -839,10 +940,13 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         logger.debug("Did discover characteristics for service \(String(describing: peripheral.name))")
 
         if let error {
-            logger.error("Did discover characteristics for service error: \(error.localizedDescription)")
+            deviceLog("Could not discover characteristics in \(service.uuid.uuidString): \(error.localizedDescription)", type: .error) {
+                logger.error("Did discover characteristics for service error: \(error.localizedDescription)")
+            }
         }
 
         if let characteristics = service.characteristics {
+            deviceLog("Found characteristics in \(service.uuid.uuidString): \(characteristics.map(\.uuid.uuidString).joined(separator: ", "))")
             for characteristic in characteristics {
 
                 logger.debug("Did discover characteristic: \(String(describing: characteristic.debugDescription))")
@@ -854,7 +958,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
                 }
             }
         } else {
-            logger.debug("Discovered characteristics, but no characteristics listed. There must be some error.")
+            deviceLog("Found no characteristics in \(service.uuid.uuidString)", type: .error) {
+                logger.debug("Discovered characteristics, but no characteristics listed. There must be some error.")
+            }
         }
     }
 
@@ -863,8 +969,11 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         logger.debug("Did update notification state for characteristic: \(String(describing: characteristic.debugDescription))")
 
         if let error {
-            logger.error("Peripheral did update notification state for characteristic: \(error.localizedDescription) with error")
+            deviceLog("Could not enable notifications on \(characteristic.uuid.uuidString): \(error.localizedDescription)", type: .error) {
+                logger.error("Peripheral did update notification state for characteristic: \(error.localizedDescription) with error")
+            }
         } else {
+            deviceLog("Notifications \(characteristic.isNotifying ? "on" : "off") for \(characteristic.uuid.uuidString)")
             self.reset()
             requestData()
             self.activePlugin?.didUpdateNotificationState(peripheral, characteristic: characteristic)
@@ -895,7 +1004,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         self.lastNotifyUpdate = now
 
         if let error {
-            logger.error("Characteristic update error: \(error.localizedDescription)")
+            deviceLog("Could not receive a value from \(characteristic.uuid.uuidString): \(error.localizedDescription)", type: .error) {
+                logger.error("Characteristic update error: \(error.localizedDescription)")
+            }
         } else {
             // gen2 Libre 2 sensors deliver the challenge/session-info handshake on
             // the *write* characteristic (F001) and the 46-byte glucose packets on
@@ -906,7 +1017,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             if let value = characteristic.value,
                characteristic.uuid == notifyCharacteristicUUID || characteristic.uuid == writeCharachteristicUUID {
                 if self.activePlugin == nil {
-                    logger.error("Characteristic update error: activeplugin was nil")
+                    deviceLog("Received a value, but there is no transmitter to handle it", type: .error) {
+                        logger.error("Characteristic update error: activeplugin was nil")
+                    }
                 }
                 self.activePlugin?.updateValueForNotifyCharacteristics(value, peripheral: peripheral, writeCharacteristic: writeCharacteristic)
             }
@@ -916,6 +1029,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     public func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
         logger.debug("Did Write value \(String(describing: characteristic.value?.hexEncodedString())) for characteristic \(String(characteristic.debugDescription))")
+        if let error {
+            deviceLog("Could not write to \(characteristic.uuid.uuidString): \(error.localizedDescription)", type: .error)
+        }
         self.activePlugin?.didWrite(peripheral, characteristics: characteristic)
 
     }
@@ -926,9 +1042,21 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             return
         }
         let failures = linkHealth.failuresWithoutPacket
-        logger.error("\(failures) connections in a row gave no data, telling the user")
+        deviceLog("\(failures) connections in a row gave no data, telling the user", type: .error)
         dispatchToDelegate { manager in
             manager.delegate?.libreDeviceConnectionKeepsFailing(failures: failures)
+        }
+    }
+
+    static func describe(_ state: CBManagerState) -> String {
+        switch state {
+        case .poweredOn: return "on"
+        case .poweredOff: return "off"
+        case .resetting: return "resetting"
+        case .unauthorized: return "not allowed for this app"
+        case .unsupported: return "not supported on this phone"
+        case .unknown: return "in an unknown state"
+        @unknown default: return "in state \(state.rawValue)"
         }
     }
 

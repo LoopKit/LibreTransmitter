@@ -82,12 +82,13 @@ extension LibreTransmitterManagerV3 {
     }
 
     /// Ends the Bluetooth connection and search and retracts every alert, scheduled ones too, before Loop
-    /// removes the manager, so none goes on or fires later. The current sensor is forgotten, so adding the
-    /// CGM again records its start again.
+    /// removes the manager, so none goes on or fires later, and removes the kept communication log. The
+    /// current sensor is forgotten, so adding the CGM again records its start again.
     public func delete() async {
         disconnect()
         UserDefaults.standard.currentSensor = nil
         await retractLifecycleAlerts(LibreLifecycleAlert.allCases).value
+        communicationLog.clear()
         await cgmManagerDelegate?.cgmManagerWantsDeletion(self)
     }
 }

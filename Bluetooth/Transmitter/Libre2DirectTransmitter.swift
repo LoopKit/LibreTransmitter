@@ -123,7 +123,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
         // minute apart. Bytes still here from seconds ago are an incomplete packet: left
         // in the buffer, they would misalign every later packet.
         if !rxBuffer.isEmpty, let lastValueReceived, Date().timeIntervalSince(lastValueReceived) > 5 {
-            logger.debug("libre2 direct dropping \(self.rxBuffer.count) bytes of an incomplete packet")
+            logger.deviceLog("libre2: dropped \(rxBuffer.count) bytes of an incomplete packet", type: .error, to: delegate)
             reset()
         }
         lastValueReceived = Date()
@@ -149,7 +149,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
         }
 
         guard let unlock = unlock() else {
-            logger.debug("Cannot unlock sensor, aborting")
+            logger.deviceLog("libre2: cannot unlock the sensor, no paired sensor", type: .error, to: delegate)
             return
         }
 
@@ -168,9 +168,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
             return
         }
 
-        logger.debug("libre2: saving notifyCharacteristic")
-        // peripheral.setNotifyValue(true, for: notifyCharacteristic)
-        logger.debug("libre2 setting notify while discovering : \(String(describing: notifyCharacteristic.debugDescription))")
+        logger.deviceLog("libre2: enabling notifications on \(notifyCharacteristic.uuid.uuidString)", type: .connection, to: delegate)
         peripheral.setNotifyValue(true, for: notifyCharacteristic)
     }
 
@@ -200,13 +198,13 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
     private var lastSensorUUID : [UInt8]?
     func handleCompleteMessage() {
         guard rxBuffer.count >= expectedBufferSize else {
-            logger.debug("libre2 handle complete message with incorrect buffersize")
+            logger.deviceLog("libre2: dropped a packet of \(rxBuffer.count) bytes, expected \(expectedBufferSize)", type: .error, to: delegate)
             reset()
             return
         }
 
         guard let sensor = UserDefaults.standard.preSelectedSensor else {
-            logger.debug("libre2 handle complete message without sensorinfo present")
+            logger.deviceLog("libre2: dropped a packet, no paired sensor to decrypt it with", type: .error, to: delegate)
             reset()
             return
         }
@@ -215,7 +213,7 @@ class Libre2DirectTransmitter: LibreTransmitterProxyProtocol {
             let decryptedBLE = Data(try Libre2.decryptBLE(id: [UInt8](sensor.uuid), data: [UInt8](rxBuffer)))
             emit(decryptedBLE: decryptedBLE, sensor: sensor)
         } catch {
-
+            logger.deviceLog("libre2: could not decrypt a packet: \(error.localizedDescription)", type: .error, to: delegate)
         }
 
         reset()

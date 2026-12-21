@@ -5,6 +5,8 @@
 //  Copyright © 2026 LoopKit Authors. All rights reserved.
 //
 
+import OSLog
+import UIKit
 import XCTest
 @testable import LibreTransmitter
 import LoopKit
@@ -12,10 +14,12 @@ import LoopKit
 /// Records what the manager tells Loop
 nonisolated final class RecordingCGMManagerDelegate: CGMManagerDelegate {
     private let recorded = Locked<(events: [PersistedCgmEvent], statuses: [CGMManagerStatus])>(([], []))
+    private let deviceLog = Locked<[(type: DeviceLogEntryType, message: String, identifier: String?)]>([])
     private let alerts = Locked<(issued: [LoopKit.Alert], retracted: [LoopKit.Alert.Identifier], deletionRequested: Bool)>(([], [], false))
 
     var events: [PersistedCgmEvent] { recorded.value.events }
     var statuses: [CGMManagerStatus] { recorded.value.statuses }
+    var deviceLogEntries: [(type: DeviceLogEntryType, message: String, identifier: String?)] { deviceLog.value }
     var issuedAlerts: [LoopKit.Alert] { alerts.value.issued }
     var retractedAlerts: [LoopKit.Alert.Identifier] { alerts.value.retracted }
     var deletionRequested: Bool { alerts.value.deletionRequested }
@@ -47,7 +51,9 @@ nonisolated final class RecordingCGMManagerDelegate: CGMManagerDelegate {
     func lookupAllUnacknowledgedUnretracted(managerIdentifier: String) async throws -> [PersistedAlert] { [] }
     func recordRetractedAlert(_ alert: LoopKit.Alert, at date: Date) async throws {}
     func deviceManager(_ manager: DeviceManager, logEventForDeviceIdentifier deviceIdentifier: String?, type: DeviceLogEntryType,
-                       message: String, completion: ((Error?) -> Void)?) {}
+                       message: String, completion: ((Error?) -> Void)?) {
+        deviceLog.mutate { $0.append((type, message, deviceIdentifier)) }
+    }
     func deviceManagerControlDidBecomeReady(_ manager: DeviceManager) async {}
     func startDateToFilterNewData(for manager: CGMManager) async -> Date? { nil }
     func cgmManager(_ manager: CGMManager, hasNew readingResult: CGMReadingResult) async {}
@@ -67,6 +73,11 @@ class SensorSessionTests: XCTestCase {
 
     let uidA = Data([0x75, 0xce, 0x86, 0x00, 0x00, 0xa0, 0x07, 0xe0])
     let uidB = Data([0x12, 0x34, 0x56, 0x00, 0x00, 0xa0, 0x07, 0xe0])
+
+    override class func setUp() {
+        super.setUp()
+        LibreTransmitterManagerV3.communicationLogStore = nil
+    }
 
     override func setUp() {
         super.setUp()
@@ -130,6 +141,7 @@ class SensorSessionTests: XCTestCase {
         XCTAssertEqual(recorder.events(of: .sensorEnd).count, 1)
         XCTAssertEqual(recorder.events(of: .sensorStart).count, 1)
     }
+
     /// A sensor whose last reading came 30 minutes ago, in signal loss
     var sensorInSignalLoss: LibreCGMManagerState {
         let now = Date()
@@ -249,6 +261,57 @@ class SensorSessionTests: XCTestCase {
         XCTAssertEqual(recorder.events(of: .sensorStart).count, 1, "the same sensor")
     }
 
+    func testCommunicationLogIdentifiersCoverEveryFormTheLogPrints() throws {
+        let (manager, _) = pairedManager()
+        let defaults = UserDefaults.standard
+        let serial = try XCTUnwrap(SensorSerialNumber(withUID: uidA, sensorFamily: .libre2)?.serialNumber)
+        let device = "6F1B2C3D-4E5F-4061-8293-A4B5C6D7E8F9"
+        defaults.currentSensor = uidA.hexEncodedString()
+        defaults.preSelectedSensor = Sensor(uuid: uidA, patchInfo: Data([0x9D, 0x08, 0x30, 0x01, 0x00, 0x00]), maxAge: 20_160,
+                                            macAddress: "A0:B1:C2:D3:E4:F5")
+        defaults.preSelectedDevice = device
+        manager.transmitterInfoObservable.transmitterMacAddress = "11:22:33:44:55:66"
+        manager.sensorInfoObservable.sensorSerial = serial
+
+        let identifiers = manager.communicationLogIdentifiers
+        let redaction = LogRedaction(identifiers: identifiers)
+        let forms = [uidA.hexEncodedString(), uidA.hexEncodedString().uppercased(), uidA.hex, uidA.toDebugString(), serial,
+                     "A0:B1:C2:D3:E4:F5", "a0b1c2d3e4f5", "11:22:33:44:55:66", "112233445566", device]
+        for form in forms {
+            XCTAssertTrue(identifiers.contains { $0.caseInsensitiveCompare(form) == .orderedSame }, form)
+            let redacted = redaction.redact("value: \(form), next")
+            XCTAssertFalse(redacted.localizedCaseInsensitiveContains(form), redacted)
+            XCTAssertTrue(redacted.hasPrefix("value: ••••") && redacted.hasSuffix(", next"), redacted)
+        }
+    }
+
+    func testLogKeepsAReplacedSensorsIdentifiersHidden() {
+        let (manager, _) = pairedManager()
+        let defaults = UserDefaults.standard
+        defaults.currentSensor = uidA.hexEncodedString()
+        defaults.preSelectedSensor = Sensor(uuid: uidA, patchInfo: Data([0x9D, 0x08, 0x30, 0x01, 0x00, 0x00]), maxAge: 20_160,
+                                            macAddress: "A0:B1:C2:D3:E4:F5")
+        defaults.preSelectedDevice = "MiaoMiaoA1"
+        manager.logDeviceCommunication("received value: \(uidA.toDebugString())", type: .receive)
+        manager.logDeviceCommunication("connected to MiaoMiaoA1 at a0b1c2d3e4f5", type: .connection)
+
+        // Sensor B replaces it, so the log is shown with B's identifiers
+        defaults.preSelectedUid = uidB
+        defaults.preSelectedSensor = libre2Sensor(uidB)
+        defaults.preSelectedDevice = nil
+        manager.verifySensorChange(for: uidB, activatedAt: Date())
+
+        let messages = manager.communicationLog.entries.map(\.message)
+        XCTAssertEqual(messages.count, 3, "the two lines and the sensor change")
+        let identifiersOfA = LibreTransmitterManagerV3.communicationLogIdentifiers(([uidA], ["MiaoMiaoA1", "A0:B1:C2:D3:E4:F5"]))
+        for identifier in identifiersOfA where identifier.count >= 6 {
+            for message in messages {
+                XCTAssertFalse(message.localizedCaseInsensitiveContains(identifier), "\(identifier) in \(message)")
+            }
+        }
+        XCTAssertTrue(messages.contains("connected to ••••A1 at ••••f5"))
+    }
+
     func testTheExpiryAlertsAreScheduledOnceAcrossARelaunch() async {
         let (manager, recorder) = pairedManager(state: runningSensor)
         UserDefaults.standard.currentSensor = uidA.hexEncodedString()
@@ -350,9 +413,42 @@ class SensorSessionTests: XCTestCase {
         XCTAssertTrue(recorder.deletionRequested)
     }
 
+    func testLoopsDeviceLogGetsTheRedactedMessage() {
+        let (manager, recorder) = pairedManager()
+        UserDefaults.standard.currentSensor = uidA.hexEncodedString()
+        manager.logDeviceCommunication("NFC pairing: sensor \(uidA.hexEncodedString()) paired, MAC A0:B1:C2:D3:E4:F5", type: .connection)
+
+        let logged = recorder.deviceLogEntries.map(\.message)
+        XCTAssertEqual(logged, manager.communicationLog.entries.map(\.message))
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertFalse(logged[0].localizedCaseInsensitiveContains(uidA.hexEncodedString()), logged[0])
+        XCTAssertFalse(logged[0].contains("A0:B1:C2:D3:E4:F5"), logged[0])
+        XCTAssertEqual(recorder.deviceLogEntries.map(\.identifier), ["••••e0"], "the sensor, masked as in the log")
+    }
+
+    func testTheTransmittersMACAddressIsHiddenWhenLoggedFromAnyQueue() {
+        let (manager, _) = pairedManager()
+        let metadata = LibreTransmitterMetadata(hardware: "1.0", firmware: "2.0", battery: 80, name: "MiaoMiao",
+                                                macAddress: "11:22:33:44:55:66", patchInfo: nil, uid: nil)
+        manager.setObservables(sensorData: nil, bleData: nil, metaData: metadata)
+
+        DispatchQueue.concurrentPerform(iterations: 20) { index in
+            // Without colons only the known address is hidden, nothing shaped like one
+            manager.logDeviceCommunication("transmitter 112233445566 sent packet \(index)", type: .receive)
+        }
+        let messages = manager.communicationLog.entries.map(\.message)
+        XCTAssertEqual(messages.count, 20)
+        XCTAssertFalse(messages.contains { $0.contains("11:22:33:44:55:66") || $0.contains("112233445566") })
+    }
+
     /// The proxy delivers on its delegate queue
     private func waitUntil(_ condition: @escaping () -> Bool) {
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: 5)
+    }
+
+    private func logEntry(_ message: String, in manager: LibreTransmitterManagerV3) -> DeviceCommunicationLogEntry? {
+        waitUntil { manager.communicationLog.entries.contains { $0.message == message } }
+        return manager.communicationLog.entries.first { $0.message == message }
     }
 
     func testScanningIsReportedAsSearchingForASensor() {
@@ -372,6 +468,31 @@ class SensorSessionTests: XCTestCase {
         waitUntil { recorder.statuses.count == reported + 2 }
     }
 
+    func testAProxyStateChangeReachesTheCommunicationLogAndLoopsDeviceLog() {
+        let (manager, recorder) = pairedManager()
+        let proxy = LibreTransmitterProxyManager(startsBluetooth: false)
+        // Assigning the delegate reports the current state the way every state change does
+        proxy.delegate = manager
+        XCTAssertEqual(logEntry("Sensor/Transmitter Device change state to: Unassigned", in: manager)?.type, .connection)
+
+        proxy.libreDeviceStateChanged(.Connected)
+        let message = "Sensor/Transmitter Device change state to: Connected"
+        XCTAssertEqual(logEntry(message, in: manager)?.type, .connection)
+        waitUntil { recorder.deviceLogEntries.contains { $0.type == .connection && $0.message == message } }
+    }
+
+    func testAPluginLogLineReachesTheCommunicationLogThroughTheProxy() {
+        let (manager, recorder) = pairedManager()
+        let proxy = LibreTransmitterProxyManager(startsBluetooth: false)
+        proxy.delegate = manager
+
+        Logger(forType: Self.self).deviceLog("gen2: session open, enabling notifications on F002", type: .connection, to: proxy)
+        Logger(forType: Self.self).deviceLog("libre2: could not decrypt a packet", type: .error, to: proxy)
+
+        XCTAssertEqual(logEntry("gen2: session open, enabling notifications on F002", in: manager)?.type, .connection)
+        XCTAssertEqual(logEntry("libre2: could not decrypt a packet", in: manager)?.type, .error)
+        waitUntil { recorder.deviceLogEntries.contains { $0.type == .error && $0.message == "libre2: could not decrypt a packet" } }
+    }
 
     func testEventsDatedInTheFutureAreDroppedAndThoseJustAheadDatedNow() {
         let now = Date()
@@ -394,5 +515,27 @@ class SensorSessionTests: XCTestCase {
 
         XCTAssertTrue(recorder.events(of: .sensorStart).isEmpty)
         XCTAssertEqual(UserDefaults.standard.currentSensor, uidA.hexEncodedString(), "the sensor is still switched")
+    }
+
+    func testGoingToTheBackgroundIsLoggedOncePerChange() {
+        let (manager, recorder) = pairedManager()
+        let lifecycleEntries = { recorder.deviceLogEntries.filter { $0.message.hasPrefix("The app went to the background") } }
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        XCTAssertEqual(lifecycleEntries().count, 1)
+        XCTAssertEqual(lifecycleEntries().first?.type, .connection)
+
+        manager.appLifecycleChanged(.willEnterForeground)
+        manager.appLifecycleChanged(.didEnterBackground)
+        XCTAssertEqual(lifecycleEntries().count, 2)
+    }
+
+    func testATransmitterLogsNoAppLifecycleEvents() {
+        let (manager, recorder) = pairedManager()
+        UserDefaults.standard.preSelectedUid = nil
+        manager.appLifecycleChanged(.didEnterBackground)
+        manager.appLifecycleChanged(.willEnterForeground)
+        XCTAssertTrue(recorder.deviceLogEntries.isEmpty, "\(recorder.deviceLogEntries)")
+        XCTAssertTrue(manager.communicationLog.entries.isEmpty)
     }
 }

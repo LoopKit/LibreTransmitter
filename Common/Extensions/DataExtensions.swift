@@ -30,4 +30,20 @@ extension Data {
     func toDebugString() -> String {
            self.map { "\($0)" }.joined(separator: ", ")
     }
+
+    /// The bytes of `hexString`, two hex digits each, nil if it is not that
+    init?(hexString: String) {
+        let digits = Array(hexString)
+        guard digits.count.isMultiple(of: 2) else {
+            return nil
+        }
+        var bytes = [UInt8]()
+        for index in stride(from: 0, to: digits.count, by: 2) {
+            guard let byte = UInt8(String(digits[index...index + 1]), radix: 16) else {
+                return nil
+            }
+            bytes.append(byte)
+        }
+        self.init(bytes)
+    }
 }

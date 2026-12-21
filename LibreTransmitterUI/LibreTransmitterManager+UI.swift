@@ -76,7 +76,9 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
             sensorLifecycleProgress: { [weak self] in self?.sensorLifecycleProgress },
             isDeviceSelected: { [weak self] in self?.isDeviceSelected ?? false },
             previousSensor: { [weak self] in self?.previousSensor },
-            latestReadingDate: { [weak self] in self?.latestReadingDate }
+            latestReadingDate: { [weak self] in self?.latestReadingDate },
+            communicationLog: self.communicationLog,
+            communicationLogIdentifiers: { [weak self] in self?.communicationLogIdentifiers ?? [] }
         )
 
         let hostedView = DismissibleHostingController(

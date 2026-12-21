@@ -61,6 +61,8 @@ struct SettingsView: View {
     var previousSensor: () -> LibreSensorRecord?
     /// The persisted date of the newest reading, known after a relaunch before the first new one
     var latestReadingDate: () -> Date?
+    var communicationLog: DeviceCommunicationLog
+    var communicationLogIdentifiers: () -> [String]
     /// Calls back with the phone's notification settings for this app; replaced where there is no app
     var loadNotificationStatus: (@escaping (NotificationPermissionStatus) -> Void) -> Void
 
@@ -79,6 +81,8 @@ struct SettingsView: View {
         isDeviceSelected: @escaping () -> Bool,
         previousSensor: @escaping () -> LibreSensorRecord?,
         latestReadingDate: @escaping () -> Date?,
+        communicationLog: DeviceCommunicationLog,
+        communicationLogIdentifiers: @escaping () -> [String],
         loadNotificationStatus: @escaping (@escaping (NotificationPermissionStatus) -> Void) -> Void = SettingsView.currentNotificationStatus)
     {
         self.transmitterInfo = transmitterInfo
@@ -95,6 +99,8 @@ struct SettingsView: View {
         self.isDeviceSelected = isDeviceSelected
         self.previousSensor = previousSensor
         self.latestReadingDate = latestReadingDate
+        self.communicationLog = communicationLog
+        self.communicationLogIdentifiers = communicationLogIdentifiers
         self.loadNotificationStatus = loadNotificationStatus
     }
 
@@ -491,6 +497,9 @@ struct SettingsView: View {
                       ? LocalizedString("Edit Calibrations", comment: "Settings row that opens the calibration editor")
                       : LocalizedString("Factory Calibration", comment: "Settings row that shows the factory calibration"),
                       systemImage: "tuningfork")
+            }
+            NavigationLink(destination: CommunicationLogView(log: communicationLog, identifiers: communicationLogIdentifiers)) {
+                Label(LocalizedString("Communication Log", comment: "Title of the communication log screen"), systemImage: "list.bullet.rectangle")
             }
             if let previous = previousSensor() {
                 NavigationLink(destination: previousSensorView(previous)) {

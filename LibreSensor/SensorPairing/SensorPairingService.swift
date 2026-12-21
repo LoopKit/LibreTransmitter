@@ -8,6 +8,7 @@
 import Foundation
 import Combine
 import CoreNFC
+import LoopKit
 import OSLog
 
 public enum PairingError: Error {
@@ -84,11 +85,18 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
 
     public var onCancel: (() -> Void)?
 
+    /// Set by the CGM manager, which exists during pairing, to add the pairing steps to its communication log
+    var deviceLog: ((String, DeviceLogEntryType) -> Void)?
+
+    func pairingLog(_ message: String, type: DeviceLogEntryType = .connection) {
+        logger.deviceLog("NFC pairing: " + message, type: type, to: deviceLog)
+    }
+
     public func pairSensor() throws {
         if !Features.phoneNFCAvailable {
             throw PairingError.nfcNotSupported
         }
-        print("Asked to pair sensor! phoneNFCAvailable: \(Features.phoneNFCAvailable)")
+        pairingLog("scan started")
 
         if NFCTagReaderSession.readingAvailable {
             accessQueue.async {
@@ -124,6 +132,7 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
 
     public func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: Error) {
         if let error = error as? NFCReaderError, error.code != .readerSessionInvalidationErrorUserCanceled {
+            pairingLog("the scan ended: \(error.localizedDescription)", type: .error)
             session.invalidate(errorMessage: "Connection failure: \(error.localizedDescription)")
             self.sendError(error)
         }
@@ -143,13 +152,15 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
         var dataArray = [Data](repeating: Data(), count: blocks)
 
         session.connect(to: firstTag) { error in
-            if error != nil {
+            if let error {
+                self.pairingLog("could not connect to the sensor: \(error.localizedDescription)", type: .error)
                 return
             }
 
             tag.getSystemInfo(requestFlags: [.address, .highDataRate]) { result in
                 switch result {
-                case .failure:
+                case .failure(let error):
+                    self.pairingLog("could not read the tag info: \(error.localizedDescription)", type: .error)
                     session.invalidate(errorMessage: PairingError.noTagInfo.localizedDescription)
                     self.sendError(PairingError.noTagInfo)
                     return
@@ -158,6 +169,7 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
 
                         // Without patchInfo the sensor type, and so its generation, is unknown
                         guard error == nil, response.count == 6 || response.count == 8 else {
+                            self.pairingLog("could not read the patch info\(error.map { ": \($0.localizedDescription)" } ?? ", got \(response.count) bytes")", type: .error)
                             session.invalidate(errorMessage: PairingError.noPatchInfo.localizedDescription)
                             self.sendError(PairingError.noPatchInfo)
                             return
@@ -165,7 +177,9 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
 
                         // Gen2 sensors do not answer the standard block read used below,
                         // so they take their own path from here (SensorPairingService+Gen2).
-                        if (try? Libre2Gen2.securityGeneration(patchInfo: [UInt8](response))) == 2 {
+                        let generation = (try? Libre2Gen2.securityGeneration(patchInfo: [UInt8](response))) ?? 0
+                        self.pairingLog("patch info \(response.hexEncodedString().uppercased()), security generation \(generation)")
+                        if generation == 2 {
                             self.pairGen2(session: session, tag: tag,
                                           sensorUID: Data(tag.identifier.reversed()),
                                           patchInfo: response)
@@ -223,10 +237,15 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                                         let patchHex = patchInfo.hexEncodedString()
                                         let sensorType = SensorType(patchInfo: patchInfo)
 
-                                        print("got patchhex: \(patchHex) and sensorType: \(sensorType), with mac address: \(String(describing: macAddress))")
+                                        if let macAddress {
+                                            // With colons, so the log hides it before the sensor is saved
+                                            self.pairingLog("streaming enabled, the sensor's MAC address is \(macAddress.formattedMacAddress)")
+                                        } else {
+                                            self.pairingLog("the sensor did not confirm that streaming is enabled", type: .error)
+                                        }
 
                                         guard sensorUID.count == 8 && (patchInfo.count == 6 || patchInfo.count == 8) && fram.count == 344 else {
-                                            // self.readingsSubject.send(completion: .failure(LibreError.noSensorData))
+                                            self.pairingLog("incomplete sensor data: \(fram.count) of 344 bytes", type: .error)
                                             session.invalidate(errorMessage: PairingError.noSensorData.localizedDescription)
                                             self.sendError(PairingError.noSensorData)
                                             return
@@ -235,6 +254,7 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                                         guard sensorType == .libre2  else {
                                             let error = PairingError.wrongSensorType(patchInfo: patchInfo)
                                             self.logger.error("Pairing stopped, not a Libre 2 sensor: patch info \(patchHex, privacy: .public), type \(sensorType.description, privacy: .public)")
+                                            self.deviceLog?("NFC pairing: stopped, not a Libre 2 sensor: patch info \(patchHex), type \(sensorType.description)", .error)
                                             session.invalidate(errorMessage: error.localizedDescription)
                                             self.sendError(error)
                                             return
@@ -245,11 +265,13 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                                         do {
                                             let decryptedBytes = try Libre2.decryptCheckedFRAM(id: [UInt8](sensorUID), info: patchInfo, data: [UInt8](fram))
 
+                                            self.pairingLog("sensor \(sensorUID.hexEncodedString()) paired")
                                             self.sendUpdate(SensorPairingInfo(uuid: sensorUID, patchInfo: patchInfo, fram: Data(decryptedBytes), streamingEnabled: streamingEnabled, macAddress: macAddress))
                                             session.invalidate()
                                             return
                                         } catch {
                                             self.logger.error("Pairing stopped, could not decrypt a first-generation Libre 2: patch info \(patchHex, privacy: .public), \(String(describing: error), privacy: .public)")
+                                            self.deviceLog?("NFC pairing: stopped, could not decrypt a first-generation Libre 2: patch info \(patchHex), \(String(describing: error))", .error)
                                             session.invalidate(errorMessage: "\(PairingError.decryptionError.localizedDescription) (patch info: \(patchHex.uppercased()))")
                                             self.sendError(PairingError.decryptionError)
                                         }

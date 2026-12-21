@@ -439,8 +439,68 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         completion(nil)
     }
     
+    /// Where the communication log is kept across launches. One for all managers, so writes to the file
+    /// stay in order; tests set nil to keep the log in memory.
+    static var communicationLogStore = DeviceCommunicationLogStore.standard
+
+    /// The recent device communication, for the communication log in settings
+    public let communicationLog = DeviceCommunicationLog(capacity: 500, store: LibreTransmitterManagerV3.communicationLogStore)
+
     func logDeviceCommunication(_ message: String, type: DeviceLogEntryType = .send) {
-        self.cgmManagerDelegate?.deviceManager(self, logEventForDeviceIdentifier: UserDefaults.standard.currentSensor, type: type, message: message, completion: nil)
+        // Redacted as it is kept, with the identifiers known now, so a later sensor change cannot reveal them.
+        // Loop's device log gets the same text: it goes into the issue reports users share.
+        let redacted = communicationLog.append(message, type: type, identifiers: Self.communicationLogIdentifiers(storedIdentifiers))
+        let sensor = UserDefaults.standard.currentSensor.map { LogRedaction.masked(Substring($0)) }
+        self.cgmManagerDelegate?.deviceManager(self, logEventForDeviceIdentifier: sensor, type: type, message: redacted, completion: nil)
+    }
+
+    /// The sensor and transmitter identifiers the communication log hides, in the forms the log can show
+    /// them: sensor UIDs in hex and in decimal bytes, serial numbers, MAC addresses and the Bluetooth device.
+    /// Read on the main queue.
+    public var communicationLogIdentifiers: [String] {
+        var identifiers = storedIdentifiers
+        identifiers.others += [sensorInfoObservable.sensorSerial, transmitterInfoObservable.transmitterMacAddress]
+        return Self.communicationLogIdentifiers(identifiers)
+    }
+
+    /// The sensor UIDs and other identifiers known outside the settings observables, safe to read on any queue
+    private var storedIdentifiers: (uids: [Data], others: [String]) {
+        let defaults = UserDefaults.standard
+        var uids = [defaults.preSelectedSensor?.uuid, defaults.preSelectedUid].compactMap { $0 }
+        if let currentSensor = defaults.currentSensor, let uid = Data(hexString: currentSensor) {
+            uids.append(uid)
+        }
+        let others = [managerState.value.sensorSerial, defaults.preSelectedSensor?.macAddress, transmitterMacAddress.value,
+                      defaults.preSelectedDevice].compactMap { $0 }
+        return (uids, others)
+    }
+
+    /// The transmitter's MAC address from its last metadata, for the log to hide. Not read from `proxy`,
+    /// which is replaced on the main queue while messages are logged on any queue.
+    let transmitterMacAddress = Locked<String?>(nil)
+
+    /// `identifiers` with each sensor UID in every form the log prints it, and MAC addresses with and without
+    /// colons. Bytes printed as hex may hold a UID, its first 6 bytes (the last 2 are Abbott's) or a MAC
+    /// address, in either byte order.
+    static func communicationLogIdentifiers(_ identifiers: (uids: [Data], others: [String])) -> [String] {
+        func byteForms(_ bytes: Data) -> [String] {
+            [bytes, Data(bytes.reversed())].flatMap { [$0.hexEncodedString(), $0.hex] }
+        }
+        var result = identifiers.others
+        for uid in identifiers.uids {
+            result += byteForms(uid) + byteForms(Data(uid.prefix(6))) + [uid.toDebugString()]
+            for family in [SensorFamily.libre, .librePro, .libre2, .libreSense] {
+                SensorSerialNumber(withUID: uid, sensorFamily: family).map { result.append($0.serialNumber) }
+            }
+        }
+        let macAddresses = identifiers.others.compactMap { identifier -> Data? in
+            let digits = identifier.filter { $0 != ":" && $0 != "-" && $0 != " " }
+            return digits.count == 12 ? Data(hexString: digits) : nil
+        }
+        result += macAddresses.flatMap { byteForms($0) + byteForms($0).map(\.formattedMacAddress) }
+        result += result.map(\.formattedMacAddress)
+        result += result.filter { $0.contains(":") }.map { $0.replacingOccurrences(of: ":", with: "") }
+        return result
     }
 
     public func libreManagerDidRestoreState(found peripherals: [CBPeripheral], connected to: CBPeripheral?) {
@@ -689,6 +749,36 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
             .sink { [weak self] _ in
                 self?.updateSensorStatus()
             }
+        observeAppLifecycle()
+    }
+
+    private var lifecycleObservers: [NSObjectProtocol] = []
+    private let lifecycleTransitions = Locked(AppLifecycleTransitions())
+
+    /// For the communication log: Bluetooth dropouts often start in the background or when the phone locks
+    private func observeAppLifecycle() {
+        let events: [(Notification.Name, AppLifecycleTransitions.Event)] = [
+            (UIApplication.didEnterBackgroundNotification, .didEnterBackground),
+            (UIApplication.willEnterForegroundNotification, .willEnterForeground),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, .protectedDataWillBecomeUnavailable),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, .protectedDataDidBecomeAvailable)
+        ]
+        lifecycleObservers = events.map { name, event in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                self?.appLifecycleChanged(event)
+            }
+        }
+    }
+
+    func appLifecycleChanged(_ event: AppLifecycleTransitions.Event, now: Date = Date()) {
+        var changed = false
+        lifecycleTransitions.mutate { changed = $0.record(event) }
+        // Only for a Libre 2 sensor connected directly, whose connection the log follows
+        guard changed, servesLibre2Direct else {
+            return
+        }
+        logDeviceCommunication(AppLifecycleTransitions.message(for: event, lastReading: managerState.value.latestReadingDate, now: now),
+                               type: .connection)
     }
 
     public var isDeviceSelected: Bool {
@@ -714,6 +804,10 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     public func disconnect() {
         logger.debug("LibreTransmitterManager disconnect called")
 
+        // Logged here: the proxy's own messages arrive after its delegate is cleared below
+        if proxy?.servesLibre2Direct == true {
+            logDeviceCommunication("Disconnecting at the user's request", type: .connection)
+        }
         proxy?.disconnectManually()
         proxy?.delegate = nil
         proxy = nil
@@ -747,6 +841,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     deinit {
         logger.debug("LibreTransmitterManager deinit called")
         // cleanup any references to events to this class
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
         disconnect()
     }
 
@@ -778,7 +873,11 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         #if targetEnvironment(simulator)
         return SimulatedSensorPairingService()
         #else
-        return SensorPairingService()
+        let service = SensorPairingService()
+        service.deviceLog = { [weak self] message, type in
+            self?.logDeviceCommunication(message, type: type)
+        }
+        return service
         #endif
     }
 
@@ -1166,6 +1265,9 @@ extension LibreTransmitterManagerV3 {
 
     public func setObservables(sensorData: SensorDataProtocol?, bleData: Libre2.LibreBLEResponse?, metaData: LibreTransmitterMetadata?) {
         logger.debug("setObservables called")
+        if let macAddress = metaData?.macAddress {
+            transmitterMacAddress.value = macAddress
+        }
         DispatchQueue.main.async {
 
             if let metaData=metaData {

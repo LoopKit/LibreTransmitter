@@ -225,7 +225,7 @@ extension LibreTransmitterManagerV3 {
             self.transmitterInfoObservable.connectionState = self.proxy?.connectionStateString ?? "n/a"
             self.transmitterInfoObservable.transmitterType = self.proxy?.shortTransmitterName ?? "Unknown"
         }
-        logDeviceCommunication("Sensor/Transmitter Device change state to: \(state.rawValue))", type: .connection)
+        logDeviceCommunication("Sensor/Transmitter Device change state to: \(state.rawValue)", type: .connection)
         
         
         if case .Connected = state {

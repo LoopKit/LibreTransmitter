@@ -530,10 +530,12 @@ final class Libre2Gen2RootKeysTests: XCTestCase {
 
     private final class ErrorSpy: LibreTransmitterDelegate {
         var errors: [LibreError] = []
-        var logs: [String] = []
+        // Also written by the root key download's task
+        private let logged = Locked<[String]>([])
+        var logs: [String] { logged.value }
         func libreDeviceStateChanged(_ state: BluetoothmanagerState) {}
         func libreDeviceReceivedMessage(_ txFlags: UInt8, payloadData: Data) {}
-        func libreDeviceLogMessage(payload: String, type: DeviceLogEntryType) { logs.append(payload) }
+        func libreDeviceLogMessage(payload: String, type: DeviceLogEntryType) { logged.mutate { $0.append(payload) } }
         func libreTransmitterDidUpdate(with sensorData: SensorData, and Device: LibreTransmitterMetadata) {}
         func libreSensorDidUpdate(with bleData: Libre2.LibreBLEResponse, and Device: LibreTransmitterMetadata) {}
         func libreSensorDidUpdate(with error: LibreError) { errors.append(error) }
@@ -552,7 +554,7 @@ final class Libre2Gen2RootKeysTests: XCTestCase {
         connection.reportMissingKeys()
         XCTAssertEqual(spy.errors.count, 1)
         guard case .gen2KeysUnavailable = spy.errors[0] else { return XCTFail("\(spy.errors)") }
-        XCTAssertEqual(spy.logs.count, 1)
+        XCTAssertEqual(spy.logs.filter { $0.contains("root keys are not available") }.count, 1)
     }
 
     func testPairingSaysWhenTheDownloadedKeysFailTheIntegrityCheck() async {

@@ -747,6 +747,11 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertNil(problem(timeSensitive: .notSupported), "nothing the user can turn on")
     }
 
+    override class func setUp() {
+        super.setUp()
+        LibreTransmitterManagerV3.communicationLogStore = nil
+    }
+
     override func setUp() {
         super.setUp()
         // Put setup code here. This method is called before the invocation of each test method in the class.
