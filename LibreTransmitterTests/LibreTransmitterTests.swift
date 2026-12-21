@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import HealthKit
 @testable import LibreTransmitter
 import LoopKit
 
@@ -62,6 +63,381 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 20_759, maxAge: 20_759))
         XCTAssertTrue(LibreTransmitterManagerV3.isPastWearLimit(age: 20_760, maxAge: 20_759))
         XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 30_000, maxAge: 0))
+    }
+
+    private func hudStatus(minutesSinceStart: Double?, minutesLeft: Double?, maxWearMinutes: Int = 20_160,
+                           minutesSinceReading: Double?, state: SensorState? = nil, notDetected: Bool = false,
+                           isPaired: Bool = true) -> SensorHUDStatus? {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        return LibreTransmitterManagerV3.sensorHUDStatus(
+            now: now,
+            isPaired: isPaired,
+            sensorState: state,
+            sensorNotDetected: notDetected,
+            activatedAt: minutesSinceStart.map { now.addingTimeInterval(-60 * $0) },
+            expiresAt: minutesLeft.map { now.addingTimeInterval(60 * $0) },
+            maxWearMinutes: maxWearMinutes,
+            lastReadingDate: minutesSinceReading.map { now.addingTimeInterval(-60 * $0) })
+    }
+
+    func testHUDStatusWhileReadingsArrive() {
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 1))
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 6))
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 1, state: .ready))
+        XCTAssertNil(hudStatus(minutesSinceStart: nil, minutesLeft: nil, minutesSinceReading: nil), "nothing known yet")
+    }
+
+    func testHUDStatusSignalLossAfterSixMinutesWithoutReading() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 6.1), .signalLoss)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 600), .signalLoss)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 10, state: .ready), .signalLoss)
+        // Sensor details not known yet (after a relaunch): stale data is still signal loss
+        XCTAssertEqual(hudStatus(minutesSinceStart: nil, minutesLeft: nil, minutesSinceReading: 30), .signalLoss)
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 30, isPaired: false))
+    }
+
+    func testHUDStatusNoSignalLossBeforeTheFirstReading() {
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: nil))
+        XCTAssertNil(hudStatus(minutesSinceStart: nil, minutesLeft: nil, minutesSinceReading: nil, state: .ready))
+    }
+
+    func testHUDStatusWarmupFromTheSensorsState() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: nil, state: .starting), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 0, minutesLeft: 20_160, minutesSinceReading: nil, state: .notYetStarted), .notStarted)
+        // The sensor's state wins over the one-hour window either way
+        XCTAssertEqual(hudStatus(minutesSinceStart: 75, minutesLeft: 20_085, minutesSinceReading: 45, state: .starting), .warmup)
+        XCTAssertNil(hudStatus(minutesSinceStart: 50, minutesLeft: 20_110, minutesSinceReading: 1, state: .ready))
+        XCTAssertEqual(hudStatus(minutesSinceStart: 50, minutesLeft: 20_110, minutesSinceReading: 45, state: .ready), .signalLoss)
+    }
+
+    func testHUDStatusWarmupForTheFirstHourWhenTheStateIsUnknown() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 0, minutesLeft: 20_160, minutesSinceReading: nil), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 59.9, minutesLeft: 20_100, minutesSinceReading: nil), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 59.9, minutesLeft: 20_100, minutesSinceReading: nil, state: .unknown), .warmup)
+        XCTAssertNil(hudStatus(minutesSinceStart: 60, minutesLeft: 20_100, minutesSinceReading: 1))
+        // A warming sensor gives no readings: not signal loss, even with the previous sensor's old reading
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45), .warmup)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 61, minutesLeft: 20_099, minutesSinceReading: 45), .signalLoss)
+    }
+
+    func testHUDStatusExpiredAtTheWearLimit() {
+        XCTAssertNil(hudStatus(minutesSinceStart: 20_159, minutesLeft: 1, minutesSinceReading: 1))
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_160, minutesLeft: 0, minutesSinceReading: 1), .expired)
+        // Expired comes before signal loss: an expired sensor stops sending readings
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_400, minutesLeft: -240, minutesSinceReading: 240), .expired)
+        // An unknown wear limit (0) never expires the sensor by date
+        XCTAssertNil(hudStatus(minutesSinceStart: 20_400, minutesLeft: -20_400, maxWearMinutes: 0, minutesSinceReading: 1))
+        XCTAssertNil(hudStatus(minutesSinceStart: 20_400, minutesLeft: 10, minutesSinceReading: 1, isPaired: false))
+    }
+
+    func testHUDStatusExpiredFromTheSensorsState() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_100, minutesLeft: 60, minutesSinceReading: 20, state: .expired), .expired)
+        XCTAssertEqual(hudStatus(minutesSinceStart: nil, minutesLeft: nil, maxWearMinutes: 0, minutesSinceReading: nil,
+                                 state: .shutdown), .expired)
+    }
+
+    func testHUDStatusFailedAndNotDetected() {
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 20, state: .failure), .failed)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 20, notDetected: true), .notDetected)
+        XCTAssertNil(hudStatus(minutesSinceStart: 3_000, minutesLeft: 17_160, minutesSinceReading: 20, state: .failure, isPaired: false))
+    }
+
+    func testHUDStatusPrecedence() {
+        // failed > expired > not detected > warmup > signal loss
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_400, minutesLeft: -240, minutesSinceReading: 240,
+                                 state: .failure, notDetected: true), .failed)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 20_400, minutesLeft: -240, minutesSinceReading: 240, notDetected: true), .expired)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45, notDetected: true), .notDetected)
+        XCTAssertEqual(hudStatus(minutesSinceStart: 30, minutesLeft: 20_130, minutesSinceReading: 45, state: .starting), .warmup)
+    }
+
+    func testManagerStateIsRestoredFromRawState() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let state = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: activatedAt + .days(14),
+                                         sensorMaxMinutesWearTime: 20_160, latestReadingDate: activatedAt + .days(2))
+        XCTAssertEqual(LibreCGMManagerState(rawValue: state.rawValue), state)
+        XCTAssertEqual(LibreCGMManagerState(rawValue: [:]), LibreCGMManagerState())
+
+        let manager = LibreTransmitterManagerV3(rawState: state.rawValue)
+        XCTAssertEqual(manager.map { LibreCGMManagerState(rawValue: $0.rawState) }, state)
+        XCTAssertEqual(LibreCGMManagerState(rawValue: LibreTransmitterManagerV3().rawState), LibreCGMManagerState(),
+                       "a newly set up manager starts without sensor details")
+    }
+
+    func testSensorTimesChangeOnlyBeyondMinuteRounding() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let state = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: activatedAt + .days(14), sensorMaxMinutesWearTime: 20_160)
+        var sameSensor = state
+        sameSensor.activatedAt = activatedAt + 59
+        sameSensor.expiresAt = activatedAt + .days(14) - 61
+        sameSensor.latestReadingDate = activatedAt + .days(1)
+        XCTAssertFalse(sameSensor.hasDifferentSensorTimes(than: state))
+
+        var newSensor = state
+        newSensor.activatedAt = activatedAt + .days(1)
+        XCTAssertTrue(newSensor.hasDifferentSensorTimes(than: state))
+        var newWearLimit = state
+        newWearLimit.sensorMaxMinutesWearTime = 21_600
+        XCTAssertTrue(newWearLimit.hasDifferentSensorTimes(than: state))
+        XCTAssertTrue(LibreCGMManagerState().hasDifferentSensorTimes(than: state))
+    }
+
+    // After a relaunch, before the first Bluetooth reading, the HUD status comes from the persisted state
+    private func hudStatusAfterRelaunch(_ saved: LibreCGMManagerState, now: Date) -> SensorHUDStatus? {
+        let restored = LibreCGMManagerState(rawValue: saved.rawValue)
+        return LibreTransmitterManagerV3.sensorHUDStatus(
+            now: now, isPaired: true, sensorState: nil, sensorNotDetected: false,
+            activatedAt: restored.activatedAt, expiresAt: restored.expiresAt,
+            maxWearMinutes: restored.sensorMaxMinutesWearTime, lastReadingDate: restored.latestReadingDate)
+    }
+
+    func testHUDStatusAfterRelaunchPastExpiryIsExpiredNotSignalLoss() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let expiresAt = activatedAt + .days(14)
+        let saved = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: expiresAt, sensorMaxMinutesWearTime: 20_160,
+                                         latestReadingDate: expiresAt - .minutes(3))
+        XCTAssertEqual(hudStatusAfterRelaunch(saved, now: expiresAt + .hours(2)), .expired)
+        XCTAssertEqual(hudStatusAfterRelaunch(saved, now: expiresAt), .expired)
+        XCTAssertNil(hudStatusAfterRelaunch(saved, now: expiresAt - .minutes(1)))
+    }
+
+    func testHUDStatusAfterRelaunch() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let warming = LibreCGMManagerState(activatedAt: activatedAt, expiresAt: activatedAt + .days(14), sensorMaxMinutesWearTime: 20_160)
+        XCTAssertEqual(hudStatusAfterRelaunch(warming, now: activatedAt + .minutes(20)), .warmup)
+        // No reading since pairing: no signal loss
+        XCTAssertNil(hudStatusAfterRelaunch(warming, now: activatedAt + .hours(5)))
+
+        var running = warming
+        running.latestReadingDate = activatedAt + .days(3)
+        XCTAssertNil(hudStatusAfterRelaunch(running, now: activatedAt + .days(3) + .minutes(4)))
+        XCTAssertEqual(hudStatusAfterRelaunch(running, now: activatedAt + .days(3) + .minutes(30)), .signalLoss)
+    }
+
+    func testTheExpiryIsKeptFromAPacketAtTheWearLimitMinute() throws {
+        let defaults = UserDefaults.standard
+        let (savedSensor, savedUid, savedDevice) = (defaults.preSelectedSensor, defaults.preSelectedUid, defaults.preSelectedDevice)
+        defer {
+            defaults.preSelectedSensor = savedSensor
+            defaults.preSelectedUid = savedUid
+            defaults.preSelectedDevice = savedDevice
+        }
+        let uid = Data([0x75, 0xce, 0x86, 0x00, 0x00, 0xa0, 0x07, 0xe0])
+        defaults.preSelectedUid = nil
+        defaults.preSelectedDevice = nil
+        let manager = LibreTransmitterManagerV3(rawState: LibreCGMManagerState().rawValue)!
+        defaults.preSelectedUid = uid
+        defaults.preSelectedSensor = Sensor(uuid: uid, patchInfo: Data([0x9D, 0x08, 0x30, 0x01, 0x00, 0x00]), maxAge: 20_160)
+
+        let before = Date()
+        manager.setObservables(sensorData: nil, bleData: (age: 20_160, trend: [], history: [], crcVerified: true), metaData: nil)
+        let applied = expectation(description: "observables set on the main queue")
+        DispatchQueue.main.async { applied.fulfill() }
+        wait(for: [applied], timeout: 5)
+
+        let expiresAt = try XCTUnwrap(manager.managerState.value.expiresAt)
+        XCTAssertTrue(expiresAt >= before - 1 && expiresAt <= Date() + 1, "\(expiresAt)")
+        XCTAssertEqual(manager.sensorHUDStatus, .expired)
+    }
+
+    private let runningSensor = LibreCGMManagerState(
+        activatedAt: Date(timeIntervalSince1970: 1_800_000_000),
+        expiresAt: Date(timeIntervalSince1970: 1_800_000_000) + .days(14),
+        sensorMaxMinutesWearTime: 20_160,
+        latestReadingDate: Date(timeIntervalSince1970: 1_800_000_000) + .days(3))
+
+    private func cgmStatus(_ sensorStatus: SensorHUDStatus?, state: LibreCGMManagerState? = nil,
+                           isPaired: Bool = true, device: HKDevice? = nil) -> CGMManagerStatus {
+        LibreTransmitterManagerV3.cgmManagerStatus(isPaired: isPaired, sensorStatus: sensorStatus,
+                                                   state: state ?? runningSensor, device: device)
+    }
+
+    func testCGMStatusOfARunningSensor() {
+        let device = HKDevice(name: "LibreTransmitter", manufacturer: "Bubble", model: nil, hardwareVersion: nil,
+                              firmwareVersion: nil, softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil)
+        let status = cgmStatus(nil, device: device)
+        XCTAssertTrue(status.hasValidSensorSession)
+        XCTAssertFalse(status.inSensorWarmup)
+        XCTAssertFalse(status.isInoperable)
+        XCTAssertEqual(status.lastCommunicationDate, runningSensor.latestReadingDate)
+        XCTAssertEqual(status.device, device)
+
+        // Signal loss keeps the session: readings can come back without the user
+        let signalLoss = cgmStatus(.signalLoss)
+        XCTAssertTrue(signalLoss.hasValidSensorSession)
+        XCTAssertFalse(signalLoss.isInoperable)
+    }
+
+    func testCGMStatusDuringWarmup() {
+        var warming = runningSensor
+        warming.latestReadingDate = nil
+        let status = cgmStatus(.warmup, state: warming)
+        XCTAssertTrue(status.hasValidSensorSession)
+        XCTAssertTrue(status.inSensorWarmup)
+        XCTAssertFalse(status.isInoperable)
+        XCTAssertNil(status.lastCommunicationDate)
+    }
+
+    func testCGMStatusOfAnExpiredOrFailedSensor() {
+        for sensorStatus in [SensorHUDStatus.expired, .failed] {
+            let status = cgmStatus(sensorStatus)
+            XCTAssertFalse(status.hasValidSensorSession, "\(sensorStatus)")
+            XCTAssertTrue(status.isInoperable, "\(sensorStatus)")
+            XCTAssertFalse(status.inSensorWarmup, "\(sensorStatus)")
+            XCTAssertEqual(status.lastCommunicationDate, runningSensor.latestReadingDate)
+        }
+    }
+
+    func testCGMStatusOfASensorNotStartedOrNotDetected() {
+        for sensorStatus in [SensorHUDStatus.notStarted, .notDetected] {
+            let status = cgmStatus(sensorStatus)
+            XCTAssertFalse(status.hasValidSensorSession, "\(sensorStatus)")
+            XCTAssertFalse(status.isInoperable, "\(sensorStatus)")
+            XCTAssertFalse(status.inSensorWarmup, "\(sensorStatus)")
+        }
+    }
+
+    func testCGMStatusWithoutASensor() {
+        // Not paired
+        for sensorStatus in [nil, SensorHUDStatus.warmup, .expired, .failed] {
+            let status = cgmStatus(sensorStatus, isPaired: false)
+            XCTAssertFalse(status.hasValidSensorSession)
+            XCTAssertFalse(status.inSensorWarmup)
+            XCTAssertFalse(status.isInoperable)
+        }
+        // Paired, but no sensor data yet
+        let status = cgmStatus(nil, state: LibreCGMManagerState())
+        XCTAssertFalse(status.hasValidSensorSession)
+        XCTAssertFalse(status.isInoperable)
+        XCTAssertNil(status.lastCommunicationDate)
+    }
+
+    // After a relaunch, before Bluetooth connects, the status comes from the persisted state
+    private func cgmStatusAfterRelaunch(_ saved: LibreCGMManagerState, now: Date) -> CGMManagerStatus {
+        let restored = LibreCGMManagerState(rawValue: saved.rawValue)
+        return cgmStatus(hudStatusAfterRelaunch(saved, now: now), state: restored)
+    }
+
+    func testCGMStatusAfterRelaunch() throws {
+        let activatedAt = try XCTUnwrap(runningSensor.activatedAt)
+        let running = cgmStatusAfterRelaunch(runningSensor, now: activatedAt + .days(3) + .minutes(2))
+        XCTAssertTrue(running.hasValidSensorSession)
+        XCTAssertFalse(running.isInoperable)
+        XCTAssertEqual(running.lastCommunicationDate, runningSensor.latestReadingDate)
+        XCTAssertTrue(cgmStatusAfterRelaunch(runningSensor, now: activatedAt + .days(3) + .minutes(30)).hasValidSensorSession,
+                      "signal loss")
+
+        var warming = runningSensor
+        warming.latestReadingDate = nil
+        let warmup = cgmStatusAfterRelaunch(warming, now: activatedAt + .minutes(20))
+        XCTAssertTrue(warmup.hasValidSensorSession)
+        XCTAssertTrue(warmup.inSensorWarmup)
+
+        let expired = cgmStatusAfterRelaunch(runningSensor, now: activatedAt + .days(14) + .hours(2))
+        XCTAssertFalse(expired.hasValidSensorSession)
+        XCTAssertTrue(expired.isInoperable)
+    }
+
+    func testCGMStatusIsEqualForTheSameSensorAndDevice() {
+        // The manager notifies Loop only when the status differs, so equal inputs must give equal statuses
+        func device() -> HKDevice {
+            HKDevice(name: "LibreTransmitter", manufacturer: "Bubble", model: nil, hardwareVersion: "1",
+                     firmwareVersion: "2", softwareVersion: nil, localIdentifier: "id", udiDeviceIdentifier: nil)
+        }
+        XCTAssertEqual(cgmStatus(nil, device: device()), cgmStatus(nil, device: device()))
+        var newReading = runningSensor
+        newReading.latestReadingDate = runningSensor.latestReadingDate.map { $0 + .minutes(5) }
+        XCTAssertNotEqual(cgmStatus(nil, device: device()), cgmStatus(nil, state: newReading, device: device()))
+    }
+
+    func testCriticalBadgeForFailedExpiredAndNotDetected() {
+        XCTAssertTrue(SensorHUDStatus.failed.hasCriticalBadge)
+        XCTAssertTrue(SensorHUDStatus.expired.hasCriticalBadge)
+        XCTAssertTrue(SensorHUDStatus.notDetected.hasCriticalBadge)
+        XCTAssertFalse(SensorHUDStatus.notStarted.hasCriticalBadge)
+        XCTAssertFalse(SensorHUDStatus.warmup.hasCriticalBadge)
+        XCTAssertFalse(SensorHUDStatus.signalLoss.hasCriticalBadge)
+        let noStatus: SensorHUDStatus? = nil
+        XCTAssertNotEqual(noStatus?.hasCriticalBadge, true)
+    }
+
+    func testExpiringSoonBadgeInTheLastTwoHours() {
+        XCTAssertEqual(SensorHUDBadge.badge(for: nil, timeLeft: .minutes(119)), .expiringSoon)
+        XCTAssertEqual(SensorHUDBadge.badge(for: nil, timeLeft: .minutes(1)), .expiringSoon)
+        XCTAssertEqual(SensorHUDBadge.badge(for: .signalLoss, timeLeft: .minutes(30)), .expiringSoon)
+        XCTAssertNil(SensorHUDBadge.badge(for: nil, timeLeft: .hours(2)))
+        XCTAssertNil(SensorHUDBadge.badge(for: nil, timeLeft: .days(3)))
+        XCTAssertNil(SensorHUDBadge.badge(for: nil, timeLeft: 0), "expired")
+        XCTAssertNil(SensorHUDBadge.badge(for: nil, timeLeft: nil), "end date unknown")
+        XCTAssertEqual(SensorHUDBadge.expiringSoon.state, .warning, "unlike a failed or expired sensor")
+        XCTAssertEqual(SensorHUDBadge.critical.state, .critical)
+    }
+
+    func testCriticalBadgeTakesPrecedenceOverExpiringSoon() {
+        for status in [SensorHUDStatus.failed, .expired, .notDetected] {
+            XCTAssertEqual(SensorHUDBadge.badge(for: status, timeLeft: .minutes(30)), .critical)
+            XCTAssertEqual(SensorHUDBadge.badge(for: status, timeLeft: nil), .critical)
+        }
+        XCTAssertNil(SensorHUDBadge.badge(for: .warmup, timeLeft: nil))
+    }
+
+    private func lifecycleProgress(_ status: SensorHUDStatus?, minutesSinceStart: Double?, minutesLeft: Double? = nil,
+                                   maxWearMinutes: Int = 20_160) -> SensorLifecycleProgress? {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let activatedAt = minutesSinceStart.map { now - .minutes($0) }
+        let expiresAt = minutesLeft.map { now + .minutes($0) }
+            ?? activatedAt.map { $0 + .minutes(Double(maxWearMinutes)) }
+        return SensorLifecycleProgress.hud(now: now, status: status, activatedAt: activatedAt, expiresAt: expiresAt,
+                                           maxWearMinutes: maxWearMinutes)
+    }
+
+    func testWarmupProgress() throws {
+        let start = try XCTUnwrap(lifecycleProgress(.warmup, minutesSinceStart: 0))
+        XCTAssertEqual(start.phase, .warmup)
+        XCTAssertEqual(start.percentComplete, 0)
+        XCTAssertEqual(start.timeRemaining, .hours(1))
+        XCTAssertEqual(start.progressState, .normalCGM)
+
+        let half = try XCTUnwrap(lifecycleProgress(.warmup, minutesSinceStart: 15))
+        XCTAssertEqual(half.percentComplete, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(half.timeRemaining, .minutes(45), accuracy: 1e-6)
+
+        // The sensor still reports starting after the hour
+        let late = try XCTUnwrap(lifecycleProgress(.warmup, minutesSinceStart: 75))
+        XCTAssertEqual(late.percentComplete, 1)
+        XCTAssertEqual(late.timeRemaining, 0)
+
+        XCTAssertNil(lifecycleProgress(.warmup, minutesSinceStart: nil), "start unknown")
+        XCTAssertNil(SensorLifecycleProgress.warmup(now: Date(), status: .signalLoss, activatedAt: Date()))
+        XCTAssertEqual(SensorLifecycleProgress.warmup(now: Date(), status: .warmup, activatedAt: Date())?.phase, .warmup)
+    }
+
+    func testNoLifecycleProgressDuringMostOfTheSensorsLife() {
+        XCTAssertNil(lifecycleProgress(nil, minutesSinceStart: 60))
+        XCTAssertNil(lifecycleProgress(nil, minutesSinceStart: 3_000))
+        XCTAssertNil(lifecycleProgress(.signalLoss, minutesSinceStart: 3_000))
+        XCTAssertNil(lifecycleProgress(nil, minutesSinceStart: 17_000, minutesLeft: 48 * 60), "48 hours left")
+        XCTAssertNil(lifecycleProgress(nil, minutesSinceStart: 20_000, minutesLeft: 60, maxWearMinutes: 0), "wear limit unknown")
+        XCTAssertNil(lifecycleProgress(nil, minutesSinceStart: nil, minutesLeft: 60))
+    }
+
+    func testEndOfLifeProgressInTheLastTwoDays() throws {
+        let twoDays = try XCTUnwrap(lifecycleProgress(nil, minutesSinceStart: 20_160 - 47 * 60))
+        XCTAssertEqual(twoDays.phase, .endOfLife)
+        XCTAssertEqual(twoDays.progressState, .normalCGM)
+        XCTAssertEqual(twoDays.timeRemaining, .hours(47), accuracy: 1e-6)
+        XCTAssertEqual(twoDays.percentComplete, Double(20_160 - 47 * 60) / 20_160, accuracy: 1e-9)
+
+        let lastDay = try XCTUnwrap(lifecycleProgress(nil, minutesSinceStart: 20_160 - 23 * 60))
+        XCTAssertEqual(lastDay.progressState, .warning)
+        XCTAssertEqual(lifecycleProgress(.signalLoss, minutesSinceStart: 20_150)?.progressState, .warning)
+    }
+
+    func testExpiredProgressIsFullAndCritical() {
+        let expired = SensorLifecycleProgress(phase: .endOfLife, percentComplete: 1, timeRemaining: 0, progressState: .critical)
+        XCTAssertEqual(lifecycleProgress(.expired, minutesSinceStart: 20_200), expired)
+        XCTAssertEqual(lifecycleProgress(.expired, minutesSinceStart: nil), expired, "expired by the sensor's own state")
+        XCTAssertEqual(lifecycleProgress(nil, minutesSinceStart: 20_160), expired)
     }
 
     override func setUp() {
@@ -354,6 +730,24 @@ class LibreTransmitterTests: XCTestCase {
 
         let error = PairingError.wrongSensorType(patchInfo: patchInfo)
         XCTAssertEqual(error.localizedDescription, "Wrong sensor type detected (patch info: 123456789ABC)")
+    }
+
+    func testSensorProgressWithTheStartAfterTheEndDoesNotCrash() {
+        let now = Date()
+        let info = SensorInfo()
+        info.sensorMinutesLeft = 600
+        info.sensorMaxMinutesWearTime = 20_160
+        info.activatedAt = now + .hours(2)
+        info.expiresAt = now + .hours(1)
+        XCTAssertEqual(info.calculateProgress(now: now), 0)
+        XCTAssertEqual(info.calculateProgress(now: now + .hours(3)), 1)
+
+        info.activatedAt = now + .hours(1)
+        XCTAssertEqual(info.calculateProgress(now: now), 0, "the same start and end")
+
+        info.activatedAt = now - .days(7)
+        info.expiresAt = now + .days(7)
+        XCTAssertEqual(info.calculateProgress(now: now), 0.5, accuracy: 0.001)
     }
 
 }

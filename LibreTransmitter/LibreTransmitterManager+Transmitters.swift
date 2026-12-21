@@ -58,6 +58,8 @@ extension LibreTransmitterManagerV3 {
             return
         }
 
+        recordSensorState(sensorData.state)
+
         NotificationHelper.sendSensorExpireAlertIfNeeded(sensorData: sensorData)
 
         guard sensorData.state == .ready || sensorData.state == .starting else {
@@ -254,9 +256,12 @@ extension LibreTransmitterManagerV3 {
             //we can't be sure of the activation datetime for the new sensor here
             logger.debug("New libresensor detected")
             NotificationHelper.sendSensorChangeNotificationIfNeeded()
+            clearSensorTimes()
+            recordSensorState(nil)
         case .noSensor:
             logger.debug("No libresensor detected")
             NotificationHelper.sendSensorNotDetectedNotificationIfNeeded(noSensor: true)
+            recordSensorNotDetected()
         default:
             // we don't care about the rest!
             break
