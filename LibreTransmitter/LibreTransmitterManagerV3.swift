@@ -691,7 +691,7 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
             }
     }
 
-    var isDeviceSelected: Bool {
+    public var isDeviceSelected: Bool {
         return UserDefaults.standard.preSelectedDevice != nil || UserDefaults.standard.preSelectedUid != nil || SelectionState.shared.selectedUID != nil
     }
     
@@ -1261,7 +1261,7 @@ extension LibreTransmitterManagerV3 {
 
                 self.sensorInfoObservable.sensorAge = humanReadableSensorAge
                 self.sensorInfoObservable.sensorAgeLeft = humanReadableTimeLeft
-                self.sensorInfoObservable.sensorState = "Operational"
+                // Only marks that the sensor has reported: settings shows the state from the HUD status
                 self.sensorInfoObservable.sensorState = "Operational"
                 let serial = Self.serialNumber(of: sensor)
                 self.sensorInfoObservable.sensorSerial = serial ?? "-"
@@ -1287,6 +1287,7 @@ extension LibreTransmitterManagerV3 {
                 self.logger.debug("will set glucoseInfoObservable")
                 self.glucoseInfoObservable.glucose = d.quantity
                 self.glucoseInfoObservable.date = d.timestamp
+                self.glucoseInfoObservable.condition = d.condition
             }
 
             if let d = self.latestPrediction {

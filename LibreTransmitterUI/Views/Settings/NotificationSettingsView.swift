@@ -25,6 +25,10 @@ struct NotificationSettingsView: View {
     var additionalNotificationsSection: some View {
         Section(header: Text(LocalizedString("Additional notification types", comment: "Text describing heading for additional notification types for third party transmitters")),
                 footer: Text(LocalizedString("Alerts when your sensor is about to expire, has expired or has failed come through Loop's alerts.", comment: "Footer of the notification settings, about the sensor alerts that come through Loop"))) {
+            Toggle(LocalizedString("Low battery", comment: "Toggle for the transmitter low battery notification"), isOn: $mmAlertLowBatteryWarning)
+            Toggle(LocalizedString("Invalid sensor", comment: "Toggle for the invalid sensor notification"), isOn: $mmAlertInvalidSensorDetected)
+            Toggle(LocalizedString("Sensor change", comment: "Toggle for the sensor change notification"), isOn: $mmAlertNewSensorDetected)
+            Toggle(LocalizedString("Sensor not found", comment: "Toggle for the sensor not found notification"), isOn: $mmAlertNoSensorDetected)
 
         }
     }
@@ -34,7 +38,7 @@ struct NotificationSettingsView: View {
             additionalNotificationsSection
         }
         .listStyle(InsetGroupedListStyle())
-        .navigationBarTitle("Notification")
+        .navigationBarTitle(LocalizedString("Notifications", comment: "Title of the notification settings screen"))
     }
 }
 

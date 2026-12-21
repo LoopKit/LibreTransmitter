@@ -873,6 +873,10 @@
         }
       }
     },
+    "HIGH" : {
+      "comment" : "Shown instead of a glucose value above the sensor's range",
+      "extractionState" : "manual"
+    },
     "Hold the top of your iPhone near the sensor to pair" : {
       "localizations" : {
         "ar" : {
@@ -1014,6 +1018,10 @@
           }
         }
       }
+    },
+    "LOW" : {
+      "comment" : "Shown instead of a glucose value below the sensor's range",
+      "extractionState" : "manual"
     },
     "mg/dL" : {
       "comment" : "The short unit display string for milligrams of glucose per decilter",

@@ -21,7 +21,7 @@ class LibreTransmitterSetupViewController: UINavigationController, CGMManagerOnb
 
     var cgmManager: LibreTransmitterManagerV3
 
-    init(displayGlucosePreference: DisplayGlucosePreference, cgmManager: LibreTransmitterManagerV3) {
+    init(displayGlucosePreference: DisplayGlucosePreference, cgmManager: LibreTransmitterManagerV3, bluetoothStatus: LoopBluetoothStatus) {
         SelectionState.shared.selectedStringIdentifier = UserDefaults.standard.preSelectedDevice
 
         self.cgmManager = cgmManager
@@ -31,6 +31,7 @@ class LibreTransmitterSetupViewController: UINavigationController, CGMManagerOnb
 
         let myView = ModeSelectionView(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: cgmManager.pairingService, bluetoothSearcher: cgmManager.bluetoothSearcher)
             .environmentObject(displayGlucosePreference)
+            .environment(\.loopBluetoothStatus, bluetoothStatus)
 
         super.init(rootViewController: UIHostingController(rootView: myView))
 

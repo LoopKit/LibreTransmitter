@@ -167,6 +167,7 @@ extension LibreTransmitterManagerV3 {
                 DispatchQueue.main.async {
                     self.glucoseInfoObservable.glucose = newest.quantity
                     self.glucoseInfoObservable.date = newest.timestamp
+                    self.glucoseInfoObservable.condition = newest.condition
                 }
             }
             logDeviceCommunication("No reading to report to Loop: \(glucose.count) computed, \(valid.count) valid, "
@@ -183,6 +184,11 @@ extension LibreTransmitterManagerV3 {
                     isLocal: true,
                     trendRate: newestSample.trendRate
                 )
+                let (trend, trendRate) = (newestSample.trend, newestSample.trendRate)
+                DispatchQueue.main.async {
+                    self.glucoseInfoObservable.trend = trend
+                    self.glucoseInfoObservable.trendRate = trendRate
+                }
             }
             self.latestPrediction =  self.createBloodSugarPrediction(bleData.trend, calibration: calibrationData,
                                                                 sensorStart: Date() - TimeInterval(minutes: Double(bleData.age)))

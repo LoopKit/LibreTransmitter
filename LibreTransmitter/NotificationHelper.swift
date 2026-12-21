@@ -11,6 +11,48 @@ import UserNotifications
 import os.log
 
 private var logger = Logger(forType: "NotificationHelper")
+
+/// What the phone's notification settings let this plugin's notifications do, checked in settings as
+/// G7SensorKit's notification permissions view does
+public struct NotificationPermissionStatus: Equatable {
+    public enum Problem: Equatable {
+        /// No notification can be seen
+        case notificationsOff
+        /// Neither Critical Alerts nor Time Sensitive Notifications are on, so a Focus can hold them back
+        case timeSensitiveOff
+    }
+
+    public var authorized: Bool
+    public var alerts: UNNotificationSetting
+    public var criticalAlerts: UNNotificationSetting
+    public var timeSensitive: UNNotificationSetting
+
+    public init(authorized: Bool, alerts: UNNotificationSetting, criticalAlerts: UNNotificationSetting, timeSensitive: UNNotificationSetting) {
+        self.authorized = authorized
+        self.alerts = alerts
+        self.criticalAlerts = criticalAlerts
+        self.timeSensitive = timeSensitive
+    }
+
+    public init(_ settings: UNNotificationSettings) {
+        self.init(authorized: settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional,
+                  alerts: settings.alertSetting, criticalAlerts: settings.criticalAlertSetting,
+                  timeSensitive: settings.timeSensitiveSetting)
+    }
+
+    /// The problem to show the user, nil when notifications get through. A setting the app does not
+    /// support (`.notSupported`) is left out, as the user cannot turn it on.
+    public var problem: Problem? {
+        if !authorized || alerts == .disabled {
+            return .notificationsOff
+        }
+        if criticalAlerts != .enabled && timeSensitive == .disabled {
+            return .timeSensitiveOff
+        }
+        return nil
+    }
+}
+
 // MARK: - Notification Utilities
 public enum NotificationHelper {
 

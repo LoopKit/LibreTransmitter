@@ -23,6 +23,7 @@ public enum BluetoothmanagerState: String {
     case Connected = "Connected"
     case Notifying = "Notifying"
     case powerOff = "powerOff"
+    case unauthorized = "unauthorized"
     case UnknownDevice = "UnknownDevice"
 }
 
@@ -422,7 +423,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             state = .powerOff
         case .resetting, .unauthorized, .unknown, .unsupported:
             logger.debug("Central Manager was either .poweredOff, .resetting, .unauthorized, .unknown, .unsupported:  \(String(describing: central.state))")
-            state = .Unassigned
+            state = central.state == .unauthorized ? .unauthorized : .Unassigned
 
             if central.state == .resetting, let peripheral = self.peripheral {
                 logger.debug("Central Manager resetting, will cancel peripheral connection")

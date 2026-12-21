@@ -983,149 +983,6 @@
         }
       }
     },
-    "Adds a lot of data to the Issue Report " : {
-      "comment" : "Text informing user of potentially large reports",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adds a lot of data to the Issue Report "
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Føjer en masse data til problemrapporten "
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fügt dem Problembericht viele Daten hinzu "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añade muchos datos al Informe de Incidencias "
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adds a lot of data to the Issue Report "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoute beaucoup de données au rapport de problème "
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adds a lot of data to the Issue Report "
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adds a lot of data to the Issue Report "
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiunge molti dati al rapporto sui problemi"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legger til mye data i problemrapporten"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legger til en rekke data i Hendelsesrapport "
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voegt veel data toe aan het probleemrapport "
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dodaje wiele danych do raportu o problemie "
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Adds a lot of data to the Issue Report "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adds a lot of data to the Issue Report "
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adăugați o mulțime de date la Raportul de probleme "
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавляет много данных в отчет об ошибках "
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pridáva množstvo údajov do správy o probléme "
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lägger till en hel del data till rapporten "
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sorun Raporuna çok fazla veri ekler "
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Додає багато даних у звіт про помилки"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thêm nhiều dữ liệu vào Báo cáo vấn đề "
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "给问题报告添加大量数据 "
-          }
-        }
-      }
-    },
     "Adds Transmitter Battery" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1269,6 +1126,10 @@
         }
       }
     },
+    "Advanced" : {
+      "comment" : "Header of the advanced section in settings",
+      "extractionState" : "manual"
+    },
     "Alarm Settings" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1411,6 +1272,10 @@
           }
         }
       }
+    },
+    "Alerts about your sensor may be held back while a Focus is on. Turn on Time Sensitive Notifications for this app in Settings." : {
+      "comment" : "Settings warning text when neither Time Sensitive Notifications nor Critical Alerts are on",
+      "extractionState" : "manual"
     },
     "Alerts when your sensor is about to expire, has expired or has failed come through Loop's alerts." : {
       "comment" : "Footer of the notification settings, about the sensor alerts that come through Loop",
@@ -1716,149 +1581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您确定要删除此 CGM 吗？"
-          }
-        }
-      }
-    },
-    "Are you sure you want to remove this cgm from loop?" : {
-      "comment" : "Text describing question to remove the cgmmanager from loop",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er du sikker på, at du vil fjerne denne cgm fra loop?"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Êtes-vous sûr de vouloir retirer ce CGM de Loop?"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sei sicuro di voler rimuovere questo CGM da Loop?"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er du sikker på at du vil fjerne denne cgm-en fra loop?"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er du sikker på at du vil fjerne denne cgm-en fra loop?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weet je zeker dat je deze CGM uit de lijst wilt verwijderen?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Czy na pewno chcesz usunąć ten CGM z pętli?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunteți sigur că doriți să eliminați acest senzor de glicemie din Loop?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Är du säker på att du vill ta bort denna CGM?"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you sure you want to remove this cgm from loop?"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ви впевнені, що хочете видалити цей CGM від петлі?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bạn có chắc muốn xóa Cgm này khỏi Loop không?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "您确定要将此 CGM（连续血糖监测仪）从 Loop 中移除吗？"
           }
         }
       }
@@ -2289,7 +2011,8 @@
             "value" : "从历史数据中回填"
           }
         }
-      }
+      },
+      "comment" : "Toggle to backfill readings from the sensor history"
     },
     "Backfill options" : {
       "comment" : "Text describing header for backfill options in glucosesettingsview",
@@ -2434,6 +2157,18 @@
         }
       }
     },
+    "Battery" : {
+      "comment" : "Row label for the transmitter battery level",
+      "extractionState" : "manual"
+    },
+    "Bluetooth Is Off" : {
+      "comment" : "Settings warning title when Bluetooth is turned off",
+      "extractionState" : "manual"
+    },
+    "Bluetooth Not Allowed" : {
+      "comment" : "Settings warning title when the app is not allowed to use Bluetooth",
+      "extractionState" : "manual"
+    },
     "Bluetooth Transmitters" : {
       "comment" : "Bluetooth Transmitter connection option",
       "localizations" : {
@@ -2573,148 +2308,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "蓝牙发射器"
-          }
-        }
-      }
-    },
-    "Calibration Details" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kalibreringsdetaljer"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Calibration Details"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibratie details"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Calibration Details"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalii calibrare"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kalibreringsdetaljer"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Деталі калібрування"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thông tin hiệu chuẩn"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calibration Details"
           }
         }
       }
@@ -2859,7 +2452,24 @@
             "value" : "校准编辑"
           }
         }
-      }
+      },
+      "comment" : "Title of the calibration editor"
+    },
+    "Calibration error" : {
+      "comment" : "Alert title when calibrations could not be stored",
+      "extractionState" : "manual"
+    },
+    "Calibration parameters are read-only and cannot be saved" : {
+      "comment" : "Alert text when the calibration parameters are read-only",
+      "extractionState" : "manual"
+    },
+    "Calibrations could not be saved, Check that footer crc is non-zero and that all values have sane defaults" : {
+      "comment" : "Alert text when calibrations could not be stored",
+      "extractionState" : "manual"
+    },
+    "Calibrations saved!" : {
+      "comment" : "Alert text when calibrations were saved",
+      "extractionState" : "manual"
     },
     "Cancel" : {
       "comment" : "Cancel button",
@@ -3022,6 +2632,10 @@
         }
       }
     },
+    "Change Sensor" : {
+      "comment" : "Settings row that opens the flow to pair a new sensor or transmitter",
+      "extractionState" : "manual"
+    },
     "Click to Snooze Alerts" : {
       "comment" : "Text describing click to snooze label in snoozeview",
       "extractionState" : "stale",
@@ -3162,149 +2776,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "点击以暂停提醒"
-          }
-        }
-      }
-    },
-    "Configuration" : {
-      "comment" : "Text describing header for advanced settings section",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ضبط"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfiguration"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfiguration"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuracion"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuration"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuration"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuration"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beállítások"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impostazioni"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oppsett"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oppsett"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instellingen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuration"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurare"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Конфигурация"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nastavenie"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfiguration"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yapılandırma"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Налаштування"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cấu hình"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置"
           }
         }
       }
@@ -3451,6 +2922,22 @@
           }
         }
       }
+    },
+    "Connection State" : {
+      "comment" : "Row label for the Bluetooth connection state",
+      "extractionState" : "manual"
+    },
+    "Copies the serial number" : {
+      "comment" : "Accessibility hint of the sensor serial number in settings",
+      "extractionState" : "manual"
+    },
+    "Copy Serial Number" : {
+      "comment" : "Accessibility label of the button that copies the previous sensor's serial number",
+      "extractionState" : "manual"
+    },
+    "Could not save" : {
+      "comment" : "Alert title when calibrations could not be saved",
+      "extractionState" : "manual"
     },
     "Credentials" : {
       "comment" : "Title of cell to set credentials",
@@ -4479,149 +3966,6 @@
         }
       }
     },
-    "Delete" : {
-      "comment" : "Action text for deleting cgmmanager",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حذف"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slet"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrar"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poista"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Törlés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elimina"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slett"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slett"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verwijderen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usunąć"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagar"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagar"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ștergeți"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odstrániť"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Radera"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sil"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видалити"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xóa"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除"
-          }
-        }
-      }
-    },
     "Delete CGM" : {
       "comment" : "Button title to delete CGM\n   Title text for the button to remove a CGM from Loop",
       "localizations" : {
@@ -4770,6 +4114,14 @@
           }
         }
       }
+    },
+    "Device" : {
+      "comment" : "Header of the device section in settings",
+      "extractionState" : "manual"
+    },
+    "Device Details" : {
+      "comment" : "Title of the device details screen in settings",
+      "extractionState" : "manual"
     },
     "Device Info" : {
       "comment" : "Text describing header for device info section",
@@ -5340,9 +4692,12 @@
             "value" : "完成"
           }
         }
-      }
+      },
+      "comment" : "Button title to close settings"
     },
-    "Edit calibrations" : {
+    "Edit Calibrations" : {
+      "comment" : "Settings row that opens the calibration editor",
+      "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -5496,6 +4851,22 @@
       "comment" : "A warning label for the experimental every-minute reading setting.",
       "isCommentAutoGenerated" : true
     },
+    "Experimental sensor-age adjustment" : {
+      "comment" : "Heading of the sensor-age adjustment warning",
+      "extractionState" : "manual"
+    },
+    "Expired" : {
+      "comment" : "How the previous sensor ended: it reached the end of its life",
+      "extractionState" : "manual"
+    },
+    "Factory Calibration" : {
+      "comment" : "Settings row that shows the factory calibration",
+      "extractionState" : "manual"
+    },
+    "Failed" : {
+      "comment" : "How the previous sensor ended: it reported a failure",
+      "extractionState" : "manual"
+    },
     "Fair warning: The sensor will be not be using the manufacturer's algorithm, and some safety mitigations present in the manufacturers algorithm might be missing when you use this." : {
       "comment" : "Label text for step 4 of connection setup",
       "localizations" : {
@@ -5643,6 +5014,10 @@
       "comment" : "Settings label when the sensor's warmup takes longer than the usual hour",
       "extractionState" : "manual"
     },
+    "Firmware" : {
+      "comment" : "Row label for the transmitter firmware version",
+      "extractionState" : "manual"
+    },
     "For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once every five minutes." : {
       "comment" : "A warning for the user that the warning is only relevant for direct Libre 2 and Libre 2 Plus connections.",
       "isCommentAutoGenerated" : true
@@ -5650,6 +5025,10 @@
     "For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once per minute." : {
       "comment" : "A warning for the user that the current setting of sending every reading is experimental.",
       "isCommentAutoGenerated" : true
+    },
+    "For troubleshooting. The projected glucose is shown only here; Loop does not use it." : {
+      "comment" : "Footer of the advanced section in settings",
+      "extractionState" : "manual"
     },
     "Found devices:" : {
       "comment" : "Text for discovered number of devices",
@@ -6106,6 +5485,10 @@
         }
       }
     },
+    "Glucose (previous)" : {
+      "comment" : "Glucose smoothing option: average glucose readings, the previous behaviour",
+      "extractionState" : "manual"
+    },
     "Glucose Notification visibility" : {
       "comment" : "Text describing header for notification visibility in notificationsettingsview",
       "extractionState" : "stale",
@@ -6394,7 +5777,8 @@
             "value" : "血糖设置"
           }
         }
-      }
+      },
+      "comment" : "Title of the glucose settings screen"
     },
     "Got it!" : {
       "localizations" : {
@@ -6536,7 +5920,12 @@
             "value" : "知道了"
           }
         }
-      }
+      },
+      "comment" : "Button to dismiss an alert"
+    },
+    "Hardware" : {
+      "comment" : "Row label for the transmitter hardware version",
+      "extractionState" : "manual"
     },
     "High" : {
       "comment" : "Text describing High glucose label in alarmsettingsview",
@@ -7108,7 +6497,16 @@
             "value" : "无效传感器"
           }
         }
-      }
+      },
+      "comment" : "Toggle for the invalid sensor notification"
+    },
+    "It raises readings: by up to about 18 mg/dL (1 mmol/L) during the first day, peaking around 5 to 6 hours after the sensor starts, and by a few mg/dL in the last days of wear. In the first 9 hours, low readings are raised more, for example a reading of 40 mg/dL (2.2 mmol/L) by about 30 mg/dL (1.7 mmol/L)." : {
+      "comment" : "Sensor-age adjustment warning: how much it raises readings",
+      "extractionState" : "manual"
+    },
+    "Just now" : {
+      "comment" : "How long ago the last reading came, when less than a minute ago",
+      "extractionState" : "manual"
     },
     "Keep phone unlocked and your Loop app in the foreground." : {
       "comment" : "Label text for step 3 of libre2 setup",
@@ -7249,292 +6647,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keep phone unlocked and your Loop app in the foreground."
-          }
-        }
-      }
-    },
-    "Last Blood Sugar prediction" : {
-      "comment" : "Text describing header for Blood Sugar prediction section",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "آخر تنبؤ بمستوى الجلوكوز في الدم"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sidste forudsigelse af blodsukker"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzte Blutzuckervorhersage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Última predicción del nivel de glucosa"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Blood Sugar prediction"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernière prédiction de glycémie"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Blood Sugar prediction"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utolsó vércukor-előrejelzés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultima previsione glicemia"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siste blodsukkerprediksjon"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siste blodsukker-prediksjon"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laatste glucosewaarde-voorspelling"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ostatnia prognoza poziomu cukru we krwi"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Last Blood Sugar prediction"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Blood Sugar prediction"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultima predicție privind glicemia"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последнее предсказание глюкозы"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Posledná predpoveď glykémie"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senaste blodsockerprognos"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Son KŞ'i tahmini"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Останнє передбачення глюкози"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dự đoán lượng đường trong máu"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最后一次血糖预测"
-          }
-        }
-      }
-    },
-    "Last measurement" : {
-      "comment" : "Text describing header for last measurement section",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "القياس الأخير"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seneste aflæsning"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzter Wert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Última medición"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last measurement"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernière mesure"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last measurement"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utolsó mérés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultima misurazione"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forrige avlesning"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siste måling"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laatste meting"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ostatni pomiar"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Last measurement"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last measurement"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultima măsurătoare"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последнее измерение"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Posledné meranie"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senaste mätning"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Son ölçüm"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Останнє вимірювання"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lần đo gần nhất"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次测量"
           }
         }
       }
@@ -8415,7 +7527,16 @@
             "value" : "低电量"
           }
         }
-      }
+      },
+      "comment" : "Toggle for the transmitter low battery notification"
+    },
+    "MAC address" : {
+      "comment" : "Row label for the transmitter MAC address",
+      "extractionState" : "manual"
+    },
+    "Match the official reader's sensor-age adjustment (experimental)" : {
+      "comment" : "Toggle for the official sensor-age adjustment",
+      "extractionState" : "manual"
     },
     "mg/dL" : {
       "comment" : "The short unit display string for milligrams of glucose per decilter",
@@ -9276,290 +8397,37 @@
         }
       }
     },
-    "No Connection: " : {
-      "comment" : "Text describing no connection label in settingsview",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingen forbindelse: "
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Verbindung: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune connexion : "
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna connessione"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingen forbindelse:"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingen forbindelse:"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen verbinding: "
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brak połączenia: "
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No Connection: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fără conexiune: "
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет подключения: "
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingen anslutning: "
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Немає з'єднання: "
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không có kết nối: "
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection: "
-          }
-        }
-      }
+    "No new readings for a few minutes. Keep your phone near your sensor. If readings do not come back, tap Reconnect Now below." : {
+      "comment" : "Settings warning text when readings have stopped coming",
+      "extractionState" : "manual"
     },
-    "Notification" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varsling"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varsling"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Melding"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Notification"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notificare"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisering"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notification"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сповіщення"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thông báo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知"
-          }
-        }
-      }
+    "No readings — replace the sensor." : {
+      "comment" : "Last measurement placeholder when the sensor has expired or failed",
+      "extractionState" : "manual"
+    },
+    "No sensor paired" : {
+      "comment" : "Sensor card label when no sensor or transmitter is paired",
+      "extractionState" : "manual"
+    },
+    "Not Connected" : {
+      "comment" : "Settings warning title when the phone is not connected to the sensor or transmitter",
+      "extractionState" : "manual"
+    },
+    "Not Detected" : {
+      "comment" : "Sensor state on the settings sensor card: the transmitter does not find the sensor",
+      "extractionState" : "manual"
+    },
+    "Not Started" : {
+      "comment" : "Sensor state on the settings sensor card: the sensor has not been started yet",
+      "extractionState" : "manual"
+    },
+    "Notifications" : {
+      "comment" : "Title of the notification settings screen",
+      "extractionState" : "manual"
+    },
+    "Notifications Are Off" : {
+      "comment" : "Settings warning title when notifications are turned off for the app",
+      "extractionState" : "manual"
     },
     "Notify per reading" : {
       "comment" : "Text describing option for letting user choose notifying for every reading, every second reading etc",
@@ -9704,6 +8572,22 @@
           }
         }
       }
+    },
+    "Off" : {
+      "comment" : "Glucose smoothing option: off",
+      "extractionState" : "manual"
+    },
+    "OK" : {
+      "comment" : "Alert title when calibrations were saved",
+      "extractionState" : "manual"
+    },
+    "Open Settings" : {
+      "comment" : "Button title to open the app's notification settings in the iOS Settings app",
+      "extractionState" : "manual"
+    },
+    "Operational" : {
+      "comment" : "Sensor state on the settings sensor card: the sensor works normally",
+      "extractionState" : "manual"
     },
     "Outside US" : {
       "comment" : "Outside US share server option title",
@@ -9860,6 +8744,14 @@
           }
         }
       }
+    },
+    "Pair a new sensor or another transmitter. You confirm before the current one is disconnected." : {
+      "comment" : "Footer under the Change Sensor row in settings",
+      "extractionState" : "manual"
+    },
+    "Pair New Sensor" : {
+      "comment" : "Button title in settings to pair a replacement sensor",
+      "extractionState" : "manual"
     },
     "Pair Sensor" : {
       "comment" : "Button title for pairing sensor",
@@ -10447,7 +9339,7 @@
         }
       }
     },
-    "Persist sensordata" : {
+    "Persist sensor data" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -10587,7 +9479,8 @@
             "value" : "保存所有血糖数据"
           }
         }
-      }
+      },
+      "comment" : "Toggle to keep raw sensor data for issue reports"
     },
     "Press the Authenticate Button." : {
       "comment" : "Label text for step 2 of AuthView",
@@ -10732,7 +9625,11 @@
         }
       }
     },
-    "Proceed to pair new sensor in the next screens. Note that you will loose connection to any existing sensor or transmitter" : {
+    "Previous Sensor" : {
+      "comment" : "Settings row linking to the previous sensor's details",
+      "extractionState" : "manual"
+    },
+    "Proceed to pair new sensor in the next screens. Note that you will lose connection to any existing sensor or transmitter" : {
       "comment" : "Label text for step 3 of AuthView",
       "localizations" : {
         "ar" : {
@@ -10874,6 +9771,30 @@
           }
         }
       }
+    },
+    "Projected For" : {
+      "comment" : "Row label for the time of the projected glucose in settings",
+      "extractionState" : "manual"
+    },
+    "Projected Glucose" : {
+      "comment" : "Row label for the projected current glucose in settings",
+      "extractionState" : "manual"
+    },
+    "Raised low readings can delay low alerts and make Loop dose as if glucose were higher. There is no evidence that the adjusted values are more accurate than unadjusted ones; they only match the official reader more closely." : {
+      "comment" : "Sensor-age adjustment warning: the risk",
+      "extractionState" : "manual"
+    },
+    "Rate of Change" : {
+      "comment" : "Row label for how fast glucose is rising or falling at the last reading",
+      "extractionState" : "manual"
+    },
+    "Reconnect Now" : {
+      "comment" : "Button title in settings to restart the Bluetooth connection to the sensor or transmitter",
+      "extractionState" : "manual"
+    },
+    "Reconnect Now stops the Bluetooth connection and starts it again. Settings close while it reconnects. Try this if readings have stopped." : {
+      "comment" : "Footer under the Reconnect Now button in settings",
+      "extractionState" : "manual"
     },
     "Remote data storage" : {
       "comment" : "Text describing header for remote data storage",
@@ -11018,151 +9939,21 @@
         }
       }
     },
+    "Removes this CGM from Loop. Loop gets no glucose readings until you add a CGM again." : {
+      "comment" : "Footer under the Delete CGM button in settings",
+      "extractionState" : "manual"
+    },
     "Replace\nSensor" : {
       "comment" : "Libre status highlight text for a failed sensor",
       "extractionState" : "manual"
     },
-    "Replace sensor immediately to continue receving glucose values" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Udskift sensoren med det samme for at fortsætte med at modtage glukoseværdier"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ersetze den Sensor sofort um weiter Glukosewerte zu erhalten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sostituisci immediatamente il sensore per continuare a ricevere i valori della glicemia"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skift ut sensoren umiddelbart for å fortsette å motta glukoseverdier"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skift ut sensoren umiddelbart for å fortsette å motta glukoseverdier"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vervang onmiddelijk je sensor om door te gaan met het herstellen van glucosewaarden"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Natychmiast wymień czujnik, aby kontynuować odbieranie wartości glukozy"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Înlocuiți senzorul imediat pentru a continua să recepționați valori ale glicemiei."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Немедленно замените сенсор, чтобы продолжить получать значения глюкозы"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ersätt omedelbart sensorn för att fortsätta mottaga glukosvärden"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Негайно замініть Сенсор, щоб продовжувати отримувати значення BG"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace sensor immediately to continue receving glucose values"
-          }
-        }
-      }
+    "Replace your sensor now. You will not get glucose readings until you do." : {
+      "comment" : "Settings warning text when the sensor has expired",
+      "extractionState" : "manual"
+    },
+    "Replaced" : {
+      "comment" : "How the previous sensor ended: a new sensor was paired while it still ran",
+      "extractionState" : "manual"
     },
     "Save" : {
       "comment" : "Text describing Save button in calibrationeditview",
@@ -11757,6 +10548,10 @@
       "comment" : "Libre status highlight text for sensor warmup",
       "extractionState" : "manual"
     },
+    "Sensor age" : {
+      "comment" : "Section header for the sensor-age adjustment",
+      "extractionState" : "manual"
+    },
     "Sensor change" : {
       "localizations" : {
         "ar" : {
@@ -11897,21 +10692,35 @@
             "value" : "更换传感器"
           }
         }
-      }
+      },
+      "comment" : "Toggle for the sensor change notification"
     },
-    "Sensor expires in " : {
-      "comment" : "Text describing sensor expires in label in settingsview",
+    "Sensor End" : {
+      "comment" : "Row label for when the sensor ends",
+      "extractionState" : "manual"
+    },
+    "Sensor Expired" : {
+      "comment" : "Settings warning title when the sensor has expired",
+      "extractionState" : "manual"
+    },
+    "Sensor expired" : {
+      "comment" : "Sensor card label once the sensor has expired",
+      "extractionState" : "manual"
+    },
+    "Sensor expires in" : {
+      "comment" : "Sensor card label while the sensor runs, followed by the time left",
+      "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensoren udløber om "
+            "value" : "Sensoren udløber om"
           }
         },
         "de" : {
@@ -11923,37 +10732,37 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le capteur expire dans "
+            "value" : "Le capteur expire dans"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il sensore scade tra "
+            "value" : "Il sensore scade tra"
           }
         },
         "nb" : {
@@ -11971,7 +10780,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor verloopt in "
+            "value" : "Sensor verloopt in"
           }
         },
         "pl" : {
@@ -11983,43 +10792,43 @@
         "pt" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Senzorul expiră în "
+            "value" : "Senzorul expiră în"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensorn upphör om "
+            "value" : "Sensorn upphör om"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "uk" : {
@@ -12031,158 +10840,28 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor expires in "
+            "value" : "Sensor expires in"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "传感器到期时间 "
+            "value" : "传感器到期时间"
           }
         }
       }
     },
-    "Sensor is expired" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor er udløbet"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor abgelaufen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le capteur est expiré"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il sensore è scaduto"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensoren er utløpt"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensoren er utløpt"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor verlopen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor stracił ważność"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Sensor is expired"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senzorul a expirat"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensors livslängd är slut"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Термін дії Сенсору минув"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor is expired"
-          }
-        }
-      }
+    "Sensor Failed" : {
+      "comment" : "Settings warning title when the sensor has failed",
+      "extractionState" : "manual"
+    },
+    "Sensor failed" : {
+      "comment" : "Sensor card label after the sensor reported a failure",
+      "extractionState" : "manual"
+    },
+    "Sensor Footer Checksum" : {
+      "comment" : "Row label for the checksum of the sensor data footer",
+      "extractionState" : "manual"
     },
     "Sensor not found" : {
       "localizations" : {
@@ -12324,7 +11003,24 @@
             "value" : "找不到传感器 ！"
           }
         }
-      }
+      },
+      "comment" : "Toggle for the sensor not found notification"
+    },
+    "Sensor Not Found" : {
+      "comment" : "Settings warning title when the transmitter does not find a sensor",
+      "extractionState" : "manual"
+    },
+    "Sensor Not Started" : {
+      "comment" : "Settings warning title when the sensor has not been started yet",
+      "extractionState" : "manual"
+    },
+    "Sensor not started" : {
+      "comment" : "Sensor card label when the sensor has not been started yet",
+      "extractionState" : "manual"
+    },
+    "Sensor Region" : {
+      "comment" : "Row label for the sensor region",
+      "extractionState" : "manual"
     },
     "Sensor Serial" : {
       "comment" : "Text describing Sensor serial label in settingsview",
@@ -12612,6 +11308,10 @@
         }
       }
     },
+    "Sensor Start" : {
+      "comment" : "Row label for when the sensor started",
+      "extractionState" : "manual"
+    },
     "Sensor State" : {
       "comment" : "Text describing Sensor state label in settingsview",
       "localizations" : {
@@ -12754,6 +11454,18 @@
           }
         }
       }
+    },
+    "Sensor Type" : {
+      "comment" : "Row label for the sensor type",
+      "extractionState" : "manual"
+    },
+    "Sensor-age adjustment" : {
+      "comment" : "Title of the sensor-age adjustment warning",
+      "extractionState" : "manual"
+    },
+    "Serial number copied" : {
+      "comment" : "Announced when the sensor serial number has been copied",
+      "extractionState" : "manual"
     },
     "Server" : {
       "comment" : "The title of the Dexcom share server URL credential",
@@ -12911,13 +11623,29 @@
         }
       }
     },
+    "Settings" : {
+      "comment" : "Header of the settings section in settings",
+      "extractionState" : "manual"
+    },
     "Signal\nLoss" : {
       "comment" : "Libre status highlight text for signal loss",
+      "extractionState" : "manual"
+    },
+    "Signal Loss" : {
+      "comment" : "Settings warning title when readings have stopped coming",
       "extractionState" : "manual"
     },
     "Smooth glucose readings" : {
       "comment" : "A toggle that enables or disables glucose smoothing.",
       "isCommentAutoGenerated" : true
+    },
+    "Smoothing" : {
+      "comment" : "Picker label for glucose smoothing",
+      "extractionState" : "manual"
+    },
+    "Some of the fields were not correctly entered" : {
+      "comment" : "Alert text when calibration fields have errors",
+      "extractionState" : "manual"
     },
     "Strength" : {
       "extractionState" : "stale",
@@ -13062,6 +11790,14 @@
         }
       }
     },
+    "Temperature" : {
+      "comment" : "Glucose smoothing option: smooth the sensor temperature",
+      "extractionState" : "manual"
+    },
+    "Temperature filters the sensor temperature over about five minutes before temperature compensation; readings are not averaged. Glucose (previous) averages newly received trend readings over about five minutes, as before, which calms jitter but makes readings lag a changing glucose by about two minutes. Only one is applied at a time." : {
+      "comment" : "Footer explaining the glucose smoothing options",
+      "extractionState" : "manual"
+    },
     "The Bluetooth connection will take up to four minutes before it starts working." : {
       "comment" : "Label text for step 3 of libre2 setup",
       "localizations" : {
@@ -13205,152 +11941,33 @@
         }
       }
     },
-    "There is no undo. Deleting requires authentication!" : {
-      "comment" : "Text warning user there is no undo for deleting cgmmanager",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der er ingen fortrydelse. Sletning kræver godkendelse!"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non è possibile annullare. L'eliminazione richiede l'autenticazione!"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det er ikke mulig å angre. Sletting krever autentisering!"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det er ikke mulig å angre. Sletting krever autentisering!"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dit kan niet ongedaan worden gemaakt. Verwijderen vereist authenticatie!"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie ma możliwości cofnięcia. Usuwanie wymaga uwierzytelnienia!"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu există nicio acțiune de anulare. Ștergerea necesită autentificare!"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det går inte att ångra. Radering kräver autentisering!"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скасування неможливе. Видалення вимагає автентифікації!"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no undo. Deleting requires authentication!"
-          }
-        }
-      }
+    "The official reader adds an amount to each reading that depends on how long the sensor has been worn. This setting adds the same amount, as measured from the official algorithm, so readings match it more closely." : {
+      "comment" : "Sensor-age adjustment warning: what it does",
+      "extractionState" : "manual"
+    },
+    "The transmitter cannot find your sensor. Check that it sits firmly over the sensor." : {
+      "comment" : "Settings warning text when the transmitter does not find a sensor",
+      "extractionState" : "manual"
+    },
+    "There is no undo. You will be asked to authenticate." : {
+      "comment" : "Message of the confirmation before deleting the CGM",
+      "extractionState" : "manual"
+    },
+    "This app is not allowed to use Bluetooth, so it cannot get glucose readings. Allow Bluetooth for this app in Settings." : {
+      "comment" : "Settings warning text when the app is not allowed to use Bluetooth",
+      "extractionState" : "manual"
+    },
+    "This sensor hasn't been started. Start it with the Libre app or reader." : {
+      "comment" : "Settings warning text when the sensor has not been started yet",
+      "extractionState" : "manual"
     },
     "This setting applies only when LibreTransmitter is connected directly to a Libre 2 or Libre 2 Plus sensor." : {
       "comment" : "A warning that this setting is experimental.",
       "isCommentAutoGenerated" : true
+    },
+    "Time Sensitive Notifications Are Off" : {
+      "comment" : "Settings warning title when neither Time Sensitive Notifications nor Critical Alerts are on",
+      "extractionState" : "manual"
     },
     "To " : {
       "comment" : "Very short text describing separation between start and end datetimes",
@@ -13495,6 +12112,10 @@
           }
         }
       }
+    },
+    "Transmitter Type" : {
+      "comment" : "Row label for the transmitter type",
+      "extractionState" : "manual"
     },
     "Trend" : {
       "comment" : "Title describing glucose trend",
@@ -13658,6 +12279,14 @@
         }
       }
     },
+    "Turn on Bluetooth in Control Center or Settings to get glucose readings." : {
+      "comment" : "Settings warning text when Bluetooth is turned off",
+      "extractionState" : "manual"
+    },
+    "Turn on the sensor-age adjustment" : {
+      "comment" : "Button to turn on the sensor-age adjustment",
+      "extractionState" : "manual"
+    },
     "U" : {
       "comment" : "The short unit display string for international units of insulin",
       "extractionState" : "stale",
@@ -13802,6 +12431,10 @@
         }
       }
     },
+    "Updated" : {
+      "comment" : "Row label for how long ago the last reading came",
+      "extractionState" : "manual"
+    },
     "Upload to remote data service" : {
       "localizations" : {
         "ar" : {
@@ -13942,7 +12575,8 @@
             "value" : "Upload to remote data service"
           }
         }
-      }
+      },
+      "comment" : "Toggle to upload readings to a remote data service"
     },
     "US" : {
       "comment" : "U.S. share server option title",
@@ -14099,6 +12733,10 @@
           }
         }
       }
+    },
+    "Use this only if you understand the effect and check fingerstick glucose when a reading doesn't match how you feel, especially on a new sensor." : {
+      "comment" : "Sensor-age adjustment warning: who should use it",
+      "extractionState" : "manual"
     },
     "Use this only if you understand the experimental behavior and monitor Loop closely after enabling it." : {
       "comment" : "A warning that describes the potential consequences of enabling every-minute readings.",
@@ -14260,149 +12898,6 @@
         }
       }
     },
-    "Valid for footer: " : {
-      "comment" : "Text describing technical details about the validity of calibrations ",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gælder for sidefod: "
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valido per il piè di pagina:"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gyldig for bunntekst:"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gyldig for bunntekst:"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geldig voor voettekst: "
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obowiązuje dla stopki: "
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Valid for footer: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valabil pentru subsol: "
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giltig för sidfot: "
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дійсно для нижнього колонтитула:"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid for footer: "
-          }
-        }
-      }
-    },
     "Value" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14546,159 +13041,49 @@
         }
       }
     },
-    "View factory calibrations" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vis fabrikkalibreringer"
-          }
-        },
-        "nb-NO" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vis fabrikkalibreringer"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bekijk fabriekskalibraties"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "View factory calibrations"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vizualizați calibrările din fabrică"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visa fabrikskalibreringar"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переглянути заводські калібрування"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View factory calibrations"
-          }
-        }
-      }
+    "Waiting for first reading…" : {
+      "comment" : "Last measurement placeholder before the first reading",
+      "extractionState" : "manual"
+    },
+    "Waiting for sensor data" : {
+      "comment" : "Sensor card label before the sensor's start and end are known",
+      "extractionState" : "manual"
     },
     "Waiting for the next reading…" : {
       "comment" : "Last measurement placeholder after a relaunch, when the sensor has given readings before",
+      "extractionState" : "manual"
+    },
+    "Warming Up" : {
+      "comment" : "Sensor state on the settings sensor card: the sensor is in its warmup",
       "extractionState" : "manual"
     },
     "Warmup completes in" : {
       "comment" : "Settings label during sensor warmup, followed by the remaining time",
       "extractionState" : "manual"
     },
+    "When on, readings are raised the way the official reader raises them early and late in a sensor's wear: up to about 18 mg/dL in the first day (more for low readings) and a few mg/dL in the last days. Off: readings are not adjusted for sensor age." : {
+      "comment" : "Footer explaining the sensor-age adjustment",
+      "extractionState" : "manual"
+    },
     "With this enabled, LibreTransmitter sends the newest Libre 2 or Libre 2 Plus reading about once per minute. Loop can store and evaluate each reading, while its full dosing loop remains cadence-limited. The denser history may still affect glucose momentum, retrospective correction, alert timing, and other calculations." : {
       "comment" : "A description of the benefits of enabling every-minute glucose readings.",
       "isCommentAutoGenerated" : true
+    },
+    "Worn For" : {
+      "comment" : "Row label for how long the current sensor has been worn so far",
+      "extractionState" : "manual"
+    },
+    "You will not see alerts about your sensor, such as when it is about to expire. Turn on notifications for this app in Settings." : {
+      "comment" : "Settings warning text when notifications are turned off for the app",
+      "extractionState" : "manual"
+    },
+    "Your phone is not connected to the sensor or transmitter. Readings start again once it reconnects." : {
+      "comment" : "Settings warning text when the phone is not connected to the sensor or transmitter",
+      "extractionState" : "manual"
+    },
+    "Your sensor has stopped working. Replace it now to get glucose readings again." : {
+      "comment" : "Settings warning text when the sensor has failed",
+      "extractionState" : "manual"
     },
     "Your sensor must be activated and fully warmed up." : {
       "comment" : "Label text for step 1 of libre2 setup",
@@ -14842,6 +13227,241 @@
           }
         }
       }
+    },
+    "Locked" : {
+      "comment" : "Glucose settings notice title while the settings are locked",
+      "extractionState" : "manual"
+    },
+    "Unlock with Face ID, Touch ID or your passcode to change these settings." : {
+      "comment" : "Glucose settings notice text while the settings are locked",
+      "extractionState" : "manual"
+    },
+    "Could Not Unlock" : {
+      "comment" : "Glucose settings notice title when Face ID, Touch ID or the passcode was not accepted",
+      "extractionState" : "manual"
+    },
+    "Face ID, Touch ID or your passcode was not accepted, or unlocking was cancelled. Tap Unlock to try again." : {
+      "comment" : "Glucose settings notice text when unlocking failed or was cancelled",
+      "extractionState" : "manual"
+    },
+    "Not Locked" : {
+      "comment" : "Glucose settings notice title when the phone has no passcode to lock them with",
+      "extractionState" : "manual"
+    },
+    "This iPhone has no passcode, so these settings cannot be locked." : {
+      "comment" : "Glucose settings notice text when the phone has no passcode to lock them with",
+      "extractionState" : "manual"
+    },
+    "Unlock" : {
+      "comment" : "Button that asks for Face ID, Touch ID or the passcode to unlock the glucose settings",
+      "extractionState" : "manual"
+    },
+    "Unlock the glucose settings." : {
+      "comment" : "Reason shown with the Face ID, Touch ID or passcode prompt for the glucose settings",
+      "extractionState" : "manual"
+    },
+    "Adds a lot of data to the Issue Report" : {
+      "comment" : "Text informing user of potentially large reports",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds a lot of data to the Issue Report"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Føjer en masse data til problemrapporten"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt dem Problembericht viele Daten hinzu"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade muchos datos al Informe de Incidencias"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds a lot of data to the Issue Report"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute beaucoup de données au rapport de problème"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds a lot of data to the Issue Report"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds a lot of data to the Issue Report"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunge molti dati al rapporto sui problemi"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legger til mye data i problemrapporten"
+          }
+        },
+        "nb-NO" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legger til en rekke data i Hendelsesrapport"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voegt veel data toe aan het probleemrapport"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaje wiele danych do raportu o problemie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adds a lot of data to the Issue Report"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds a lot of data to the Issue Report"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adăugați o mulțime de date la Raportul de probleme"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавляет много данных в отчет об ошибках"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pridáva množstvo údajov do správy o probléme"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägger till en hel del data till rapporten"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorun Raporuna çok fazla veri ekler"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додає багато даних у звіт про помилки"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm nhiều dữ liệu vào Báo cáo vấn đề"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给问题报告添加大量数据"
+          }
+        }
+      }
+    },
+    "When readings were missed, for example while your phone was out of range, fills the gap from the sensor's recent history." : {
+      "comment" : "Footer explaining the Backfill from history setting",
+      "extractionState" : "manual"
+    },
+    "When on, Loop uploads these readings to the remote data services set up in Loop, such as Nightscout. Turn it off if another app already uploads your sensor readings." : {
+      "comment" : "Footer explaining the Upload to remote data service setting",
+      "extractionState" : "manual"
+    },
+    "Read Only" : {
+      "comment" : "Title of the notice that the factory calibration cannot be changed",
+      "extractionState" : "manual"
+    },
+    "These values cannot be changed in this version of the app." : {
+      "comment" : "Notice that the factory calibration cannot be changed",
+      "extractionState" : "manual"
+    },
+    "Parameter %1$d (%2$@)" : {
+      "comment" : "Label of a factory calibration value (1: its number, 2: its technical name, such as i1)",
+      "extractionState" : "manual"
+    },
+    "Factory calibration" : {
+      "comment" : "Header of the factory calibration values",
+      "extractionState" : "manual"
+    },
+    "Your sensor's factory calibration, read from the sensor itself. LibreTransmitter uses these values to turn the sensor's raw data into glucose readings. They normally should not be changed." : {
+      "comment" : "Footer explaining the factory calibration values",
+      "extractionState" : "manual"
+    },
+    "Slope adjustment (%@)" : {
+      "comment" : "Label of the calibration slope adjustment (1: its technical name, extraSlope)",
+      "extractionState" : "manual"
+    },
+    "Offset adjustment (%@)" : {
+      "comment" : "Label of the calibration offset adjustment (1: its technical name, extraOffset)",
+      "extractionState" : "manual"
+    },
+    "Adjustments" : {
+      "comment" : "Header of the calibration slope and offset adjustments",
+      "extractionState" : "manual"
+    },
+    "Applied to every reading after the factory calibration: the reading is multiplied by the slope adjustment, then the offset adjustment is added. They are normally 1 and 0, which leave readings unchanged." : {
+      "comment" : "Footer explaining the calibration slope and offset adjustments",
+      "extractionState" : "manual"
+    },
+    "Sensor checksum (%@)" : {
+      "comment" : "Label of the checksum of the sensor the calibration was read from (1: its technical name, footer CRC)",
+      "extractionState" : "manual"
+    },
+    "Identifies the sensor these values were read from." : {
+      "comment" : "Footer explaining the checksum of the sensor the calibration was read from",
+      "extractionState" : "manual"
+    },
+    "Sensor" : {
+      "comment" : "Header of the previous sensor's serial number",
+      "extractionState" : "manual"
+    },
+    "Session" : {
+      "comment" : "Header of the previous sensor's start, end and time worn",
+      "extractionState" : "manual"
     }
   },
   "version" : "1.1"

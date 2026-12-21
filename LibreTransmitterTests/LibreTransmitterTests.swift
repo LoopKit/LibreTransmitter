@@ -10,6 +10,7 @@ import XCTest
 import HealthKit
 @testable import LibreTransmitter
 import LoopKit
+import UserNotifications
 
 class LibreTransmitterTests: XCTestCase {
 
@@ -712,6 +713,38 @@ class LibreTransmitterTests: XCTestCase {
 
         // Pairing again before a reading keeps what was set aside
         XCTAssertEqual(reset.resetForPairing(currentSensor: "abc", now: now).unpairedSensor, reset.unpairedSensor)
+    }
+
+    // As G7SensorKit: late past 10 whole minutes, wrong past 20
+    func testReadingAgeLevel() {
+        XCTAssertEqual(ReadingAgeLevel(age: 0), .normal)
+        XCTAssertEqual(ReadingAgeLevel(age: .minutes(10) + 59), .normal)
+        XCTAssertEqual(ReadingAgeLevel(age: .minutes(11)), .warning)
+        XCTAssertEqual(ReadingAgeLevel(age: .minutes(20) + 59), .warning)
+        XCTAssertEqual(ReadingAgeLevel(age: .minutes(21)), .critical)
+        XCTAssertEqual(ReadingAgeLevel(age: .hours(3)), .critical)
+    }
+
+    func testOutOfRangeReadingsShowLowAndHigh() {
+        XCTAssertEqual(GlucoseInfo.outOfRangeText(for: .belowRange), "LOW")
+        XCTAssertEqual(GlucoseInfo.outOfRangeText(for: .aboveRange), "HIGH")
+        XCTAssertNil(GlucoseInfo.outOfRangeText(for: nil))
+        let low = LibreGlucose.rangeCondition(for: 39.4)
+        XCTAssertEqual(GlucoseInfo.outOfRangeText(for: low), "LOW")
+        XCTAssertNil(GlucoseInfo.outOfRangeText(for: LibreGlucose.rangeCondition(for: 39.5)), "shown as 40")
+    }
+
+    func testNotificationPermissionProblems() {
+        func problem(authorized: Bool = true, alerts: UNNotificationSetting = .enabled, critical: UNNotificationSetting = .notSupported,
+                     timeSensitive: UNNotificationSetting = .enabled) -> NotificationPermissionStatus.Problem? {
+            NotificationPermissionStatus(authorized: authorized, alerts: alerts, criticalAlerts: critical, timeSensitive: timeSensitive).problem
+        }
+        XCTAssertNil(problem())
+        XCTAssertEqual(problem(authorized: false), .notificationsOff)
+        XCTAssertEqual(problem(alerts: .disabled), .notificationsOff)
+        XCTAssertEqual(problem(timeSensitive: .disabled), .timeSensitiveOff)
+        XCTAssertNil(problem(critical: .enabled, timeSensitive: .disabled), "critical alerts get through a Focus")
+        XCTAssertNil(problem(timeSensitive: .notSupported), "nothing the user can turn on")
     }
 
     override func setUp() {

@@ -47,7 +47,8 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
     public static func setupViewController(bluetoothProvider: BluetoothProvider, displayGlucosePreference: DisplayGlucosePreference, colorPalette: LoopUIColorPalette, allowDebugFeatures: Bool, prefersToSkipUserInteraction: Bool) -> SetupUIResult<CGMManagerViewController, CGMManagerUI>
     {
         let cgmManager = self.init()
-        let vc = LibreTransmitterSetupViewController(displayGlucosePreference: displayGlucosePreference, cgmManager: cgmManager)
+        let vc = LibreTransmitterSetupViewController(displayGlucosePreference: displayGlucosePreference, cgmManager: cgmManager,
+                                                     bluetoothStatus: LoopBluetoothStatus.onMainQueue(provider: bluetoothProvider))
 
         return .userInteractionRequired(vc)
     }
@@ -70,18 +71,28 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
             notifyReset: wantToResetCGMManagerNotifier,
             notifyReconnect:wantToRestablishConnectionNotifier,
             pairingService: self.pairingService,
-            bluetoothSearcher: self.bluetoothSearcher
+            bluetoothSearcher: self.bluetoothSearcher,
+            sensorHUDStatus: { [weak self] in self?.sensorHUDStatus },
+            sensorLifecycleProgress: { [weak self] in self?.sensorLifecycleProgress },
+            isDeviceSelected: { [weak self] in self?.isDeviceSelected ?? false },
+            previousSensor: { [weak self] in self?.previousSensor },
+            latestReadingDate: { [weak self] in self?.latestReadingDate }
         )
 
         let hostedView = DismissibleHostingController(
             content: settingsView
                 .navigationTitle(self.localizedTitle)
-                .environmentObject(displayGlucosePreference),
+                // Inline, as the long title would be cut off as a large title
+                .navigationBarTitleDisplayMode(.inline)
+                .environmentObject(displayGlucosePreference)
+                .environment(\.guidanceColors, colorPalette.guidanceColors)
+                .environment(\.glucoseTintColor, colorPalette.glucoseTintColor)
+                .environment(\.loopBluetoothStatus, LoopBluetoothStatus.onMainQueue(provider: bluetoothProvider)),
             isModalInPresentation: false
         )
 
         let nav = CGMManagerSettingsNavigationViewController(rootViewController: hostedView)
-        nav.navigationItem.largeTitleDisplayMode = .always
+        hostedView.navigationItem.largeTitleDisplayMode = .never
         nav.navigationBar.prefersLargeTitles = true
         
         wantToResetCGMManagerNotifier.listenOnce { [weak self] in
@@ -92,6 +103,8 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
         
         wantToRestablishConnectionNotifier.listenOnce { [weak self, weak nav] in
             self?.logger.debug("CGM wants to RestablishConnection")
+            // Pairing has already disconnected; Reconnect Now in settings has not
+            self?.disconnect()
             self?.establishProxy()
             nav?.notifyComplete()
         }
