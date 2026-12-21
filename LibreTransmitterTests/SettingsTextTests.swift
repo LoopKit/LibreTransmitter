@@ -107,6 +107,15 @@ class SettingsTextTests: XCTestCase {
         XCTAssertNil(SettingsView.connectionWarning(isPaired: true, sessionIsOver: true, status: nil,
                                                     connectionState: BluetoothmanagerState.unauthorized.rawValue))
     }
+    func testRecentReadingTexts() {
+        XCTAssertEqual(RecentReadingText.source(.live), "Live")
+        XCTAssertEqual(RecentReadingText.source(.backfill), "Backfill")
+        XCTAssertEqual(RecentReadingText.smoothed(true), "Yes")
+        XCTAssertEqual(RecentReadingText.smoothed(false), "No")
+        XCTAssertEqual(RecentReadingText.sensorAge(.days(2) + .hours(3) + .minutes(4)), "2d 3h")
+        XCTAssertEqual(RecentReadingText.sensorAge(.minutes(42)), "42m")
+    }
+
     func testThePairingScreenWarnsAboutBluetoothFromLoopsState() {
         func warning(_ state: BluetoothState, _ authorization: BluetoothAuthorization = .authorized) -> SettingsView.ConnectionWarning? {
             SettingsView.setupBluetoothWarning(state: state, authorization: authorization)

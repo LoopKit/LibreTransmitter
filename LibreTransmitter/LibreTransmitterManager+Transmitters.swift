@@ -145,6 +145,7 @@ extension LibreTransmitterManagerV3 {
             } else {
                 result = newGlucoses.isEmpty ? .noData : .newData(newGlucoses)
             }
+            self.recordDelivered(result, glucose: glucose + (glucoseArrayWithPrediction?.historical ?? []))
             self.delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: result)
             }

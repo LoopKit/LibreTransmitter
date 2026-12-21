@@ -46,6 +46,75 @@ public class GlucoseInfo: ObservableObject, Equatable, Hashable {
     }
 }
 
+/// A reading the manager gave Loop, for the recent readings in settings
+public struct RecentReading: Identifiable, Equatable {
+    public enum Source: Equatable {
+        /// The newest reading of a packet
+        case live
+        /// Filling a gap from the sensor's history
+        case backfill
+    }
+
+    public var id: String
+    public var date: Date
+    public var quantity: LoopQuantity
+    /// LOW or HIGH, as `GlucoseInfo.condition`
+    public var condition: GlucoseCondition?
+    public var trend: GlucoseTrend?
+    public var source: Source
+    /// When the sensor started, for its age at the reading; nil when not known
+    public var sensorStart: Date?
+    /// Whether smoothing changed the value; nil when not known
+    public var smoothed: Bool?
+
+    public var sensorAge: TimeInterval? {
+        sensorStart.map { date.timeIntervalSince($0) }
+    }
+}
+
+/// The readings given to Loop in the last 3 hours, newest first. In memory only.
+public final class RecentReadings: ObservableObject {
+    public static let window: TimeInterval = .hours(3)
+    /// Above the 180 one-minute readings in the window
+    public static let capacity = 200
+
+    @Published public private(set) var readings: [RecentReading] = []
+
+    public init() {}
+
+    /// On the main queue, where settings read them
+    func add(_ new: [RecentReading], now: Date = Date()) {
+        guard !new.isEmpty else {
+            return
+        }
+        DispatchQueue.main.async {
+            self.readings = Self.merged(self.readings, adding: new, now: now)
+        }
+    }
+
+    /// `existing` with `new`, a reading given again replacing the earlier one, without readings older than
+    /// `window`, newest first and at most `capacity`
+    static func merged(_ existing: [RecentReading], adding new: [RecentReading], now: Date) -> [RecentReading] {
+        let newIDs = Set(new.map(\.id))
+        return (existing.filter { !newIDs.contains($0.id) } + new)
+            .filter { now.timeIntervalSince($0.date) <= window }
+            .sorted { $0.date > $1.date }
+            .prefix(capacity)
+            .map { $0 }
+    }
+
+    /// The readings `samples` hands to Loop. `glucose` holds the computed readings they may come from,
+    /// to tell whether smoothing changed them.
+    static func readings(from samples: [NewGlucoseSample], glucose: [LibreGlucose], sensorStart: Date?) -> [RecentReading] {
+        let computed = Dictionary(glucose.map { ($0.syncId, $0) }, uniquingKeysWith: { first, _ in first })
+        return samples.map { sample in
+            RecentReading(id: sample.syncIdentifier, date: sample.date, quantity: sample.quantity, condition: sample.condition,
+                          trend: sample.trend, source: sample.isBackfill ? .backfill : .live, sensorStart: sensorStart,
+                          smoothed: computed[sample.syncIdentifier].map { $0.glucoseDouble != $0.unsmoothedGlucose })
+        }
+    }
+}
+
 /// How late the last reading is, for its age in settings. Readings come every 5 minutes, so as in
 /// G7SensorKit, past 10 whole minutes something is late and past 20 something is wrong.
 public enum ReadingAgeLevel: Equatable {

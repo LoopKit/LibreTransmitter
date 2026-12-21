@@ -1062,4 +1062,54 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(info.calculateProgress(now: now), 0.5, accuracy: 0.001)
     }
 
+    // MARK: Recent readings
+
+    private func recent(_ id: String, minutesAgo: Double, now: Date) -> RecentReading {
+        RecentReading(id: id, date: now - .minutes(minutesAgo), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 100),
+                      source: .live)
+    }
+
+    func testRecentReadingsAreNewestFirstWithinTheWindow() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var readings = RecentReadings.merged([], adding: [recent("a", minutesAgo: 10, now: now), recent("b", minutesAgo: 5, now: now)], now: now)
+        XCTAssertEqual(readings.map(\.id), ["b", "a"])
+
+        var again = recent("a", minutesAgo: 10, now: now)
+        again.source = .backfill
+        readings = RecentReadings.merged(readings, adding: [again, recent("c", minutesAgo: 0, now: now)], now: now)
+        XCTAssertEqual(readings.map(\.id), ["c", "b", "a"], "a reading given again replaces the earlier one")
+        XCTAssertEqual(readings.last?.source, .backfill)
+
+        readings = RecentReadings.merged(readings, adding: [recent("d", minutesAgo: 0, now: now + .hours(3))], now: now + .hours(3))
+        XCTAssertEqual(readings.map(\.id), ["d", "c"], "older than 3 hours")
+    }
+
+    func testRecentReadingsAreCapped() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let many = (0..<250).map { recent("\($0)", minutesAgo: Double($0) * 0.5, now: now) }
+        let readings = RecentReadings.merged([], adding: many, now: now)
+        XCTAssertEqual(readings.count, RecentReadings.capacity)
+        XCTAssertEqual(readings.first?.id, "0")
+        XCTAssertEqual(readings.last?.id, "199")
+    }
+
+    func testRecentReadingsComeFromTheSamplesGivenToLoop() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let smoothed = LibreGlucose(unsmoothedGlucose: 101, glucoseDouble: 100, timestamp: now)
+        let unchanged = LibreGlucose(unsmoothedGlucose: 90, glucoseDouble: 90, timestamp: now - .minutes(15))
+        func sample(_ glucose: LibreGlucose, backfill: Bool, syncId: String? = nil) -> NewGlucoseSample {
+            NewGlucoseSample(date: glucose.startDate, quantity: glucose.quantity, condition: .belowRange, trend: backfill ? nil : .up,
+                             trendRate: nil, isDisplayOnly: false, wasUserEntered: false, syncIdentifier: syncId ?? glucose.syncId,
+                             device: nil, isBackfill: backfill)
+        }
+        let samples = [sample(unchanged, backfill: true), sample(smoothed, backfill: false), sample(unchanged, backfill: true, syncId: "unknown")]
+        let readings = RecentReadings.readings(from: samples, glucose: [smoothed, unchanged], sensorStart: now - .days(2))
+
+        XCTAssertEqual(readings.map(\.source), [.backfill, .live, .backfill])
+        XCTAssertEqual(readings.map(\.smoothed), [false, true, nil])
+        XCTAssertEqual(readings[1].trend, .up)
+        XCTAssertEqual(readings[1].condition, .belowRange)
+        XCTAssertEqual(readings[1].sensorAge, .days(2))
+        XCTAssertNil(RecentReadings.readings(from: samples, glucose: [], sensorStart: nil)[0].sensorAge)
+    }
 }

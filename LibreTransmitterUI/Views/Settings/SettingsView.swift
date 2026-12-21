@@ -63,6 +63,7 @@ struct SettingsView: View {
     var latestReadingDate: () -> Date?
     var communicationLog: DeviceCommunicationLog
     var communicationLogIdentifiers: () -> [String]
+    var recentReadings: RecentReadings
     /// Calls back with the phone's notification settings for this app; replaced where there is no app
     var loadNotificationStatus: (@escaping (NotificationPermissionStatus) -> Void) -> Void
 
@@ -83,6 +84,7 @@ struct SettingsView: View {
         latestReadingDate: @escaping () -> Date?,
         communicationLog: DeviceCommunicationLog,
         communicationLogIdentifiers: @escaping () -> [String],
+        recentReadings: RecentReadings = RecentReadings(),
         loadNotificationStatus: @escaping (@escaping (NotificationPermissionStatus) -> Void) -> Void = SettingsView.currentNotificationStatus)
     {
         self.transmitterInfo = transmitterInfo
@@ -101,6 +103,7 @@ struct SettingsView: View {
         self.latestReadingDate = latestReadingDate
         self.communicationLog = communicationLog
         self.communicationLogIdentifiers = communicationLogIdentifiers
+        self.recentReadings = recentReadings
         self.loadNotificationStatus = loadNotificationStatus
     }
 
@@ -345,6 +348,10 @@ struct SettingsView: View {
                 if !sessionIsOver, let earlierReading {
                     readingAgeRow(since: earlierReading)
                 }
+            }
+            // Pushed screens don't reliably inherit environment objects from this UIKit-hosted view.
+            NavigationLink(destination: RecentReadingsView(recentReadings: recentReadings).environmentObject(displayGlucosePreference)) {
+                Label(LocalizedString("Recent Readings", comment: "Settings row that opens the list of readings given to Loop in the last hours"), systemImage: "list.bullet")
             }
         }
     }

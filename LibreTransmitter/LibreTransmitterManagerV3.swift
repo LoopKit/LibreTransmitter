@@ -413,6 +413,17 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     }
 
     public typealias GlucoseArrayWithPrediction = (trends: [LibreGlucose], historical: [LibreGlucose], prediction: [LibreGlucose])
+
+    /// The readings given to Loop lately, for settings
+    public let recentReadings = RecentReadings()
+
+    func recordDelivered(_ result: CGMReadingResult, glucose: [LibreGlucose]) {
+        guard case .newData(let samples) = result else {
+            return
+        }
+        recentReadings.add(RecentReadings.readings(from: samples, glucose: glucose, sensorStart: managerState.value.activatedAt))
+    }
+
     public lazy var logger = Logger(forType: Self.self)
 
     public let isOnboarded = true   // No distinction between created and onboarded

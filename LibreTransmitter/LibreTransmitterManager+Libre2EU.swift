@@ -208,6 +208,7 @@ extension LibreTransmitterManagerV3 {
         } else {
             result = newGlucose.isEmpty ? .noData : .newData(newGlucose)
         }
+        recordDelivered(result, glucose: glucose)
         delegate.notify { delegate in
             await delegate?.cgmManager(self, hasNew: result)
         }
