@@ -34,8 +34,7 @@ struct GlucoseSettingsView: View {
     @State private var unlockState = UnlockState.locked
     @State private var showingMinuteByMinuteWarning = false
     @AppStorage(Features.allowOneMinuteReadingsKey) private var minuteByMinuteForwardingEnabled = false
-    @State private var showingAgeOffsetWarning = false
-    @AppStorage(Features.officialAgeOffsetKey) private var officialAgeOffsetEnabled = false
+    @AppStorage(Features.officialAgeOffsetKey) private var officialAgeOffsetEnabled = true
     
     // Set this to true to require system authentication
     // for accessing the glucose section
@@ -163,23 +162,14 @@ struct GlucoseSettingsView: View {
             } header: {
                 Text(LocalizedString("Glucose processing", comment: "Section header for glucose processing settings"))
             } footer: {
-                Text(LocalizedString("Temperature filters the sensor temperature over about five minutes before temperature compensation; readings are not averaged. Glucose (previous) averages newly received trend readings over about five minutes, as before, which calms jitter but makes readings lag a changing glucose by about two minutes. Only one is applied at a time.", comment: "Footer explaining the glucose smoothing options"))
+                Text(LocalizedString("Temperature, the default, filters the sensor temperature over about five minutes before temperature compensation; readings are not averaged. Glucose (previous) averages newly received trend readings over about five minutes, as before, which calms jitter but makes readings lag a changing glucose by about two minutes. Only one is applied at a time.", comment: "Footer explaining the glucose smoothing options"))
             }
             Section {
-                Toggle(LocalizedString("Match the official reader's sensor-age adjustment (experimental)", comment: "Toggle for the official sensor-age adjustment"), isOn: Binding(
-                    get: { officialAgeOffsetEnabled },
-                    set: { enabled in
-                        if enabled {
-                            showingAgeOffsetWarning = true
-                        } else {
-                            officialAgeOffsetEnabled = false
-                        }
-                    }
-                ))
+                Toggle(LocalizedString("Match the official reader's sensor-age adjustment", comment: "Toggle for the official sensor-age adjustment"), isOn: $officialAgeOffsetEnabled)
             } header: {
                 Text(LocalizedString("Sensor age", comment: "Section header for the sensor-age adjustment"))
             } footer: {
-                Text(LocalizedString("When on, readings are raised the way the official reader raises them early and late in a sensor's wear: up to about 18 mg/dL in the first day (more for low readings) and a few mg/dL in the last days. Off: readings are not adjusted for sensor age.", comment: "Footer explaining the sensor-age adjustment"))
+                Text(LocalizedString("Adds the official reader's sensor-age offset, so readings match the reader and LibreLink more closely: up to about 18 mg/dL (1 mmol/L) higher in the first day, more for low readings, and a few mg/dL higher in the last days of wear. Applies to every sensor and connection type, history backfill included.", comment: "Footer explaining the sensor-age adjustment"))
             }
             Section {
                 Toggle(LocalizedString("Send every Libre 2 / Libre 2 Plus reading (experimental)", comment: "Toggle to send every Libre 2 reading"), isOn: Binding(
@@ -210,52 +200,6 @@ struct GlucoseSettingsView: View {
                     }
             }
         }
-        .sheet(isPresented: $showingAgeOffsetWarning) {
-            OfficialAgeOffsetWarning {
-                officialAgeOffsetEnabled = true
-                showingAgeOffsetWarning = false
-            } onCancel: {
-                showingAgeOffsetWarning = false
-            }
-        }
-    }
-}
-
-private struct OfficialAgeOffsetWarning: View {
-    let onEnable: () -> Void
-    let onCancel: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Label(LocalizedString("Experimental sensor-age adjustment", comment: "Heading of the sensor-age adjustment warning"), systemImage: "exclamationmark.triangle.fill")
-                        .font(.headline)
-                        .foregroundStyle(.orange)
-
-                    Text(LocalizedString("The official reader adds an amount to each reading that depends on how long the sensor has been worn. This setting adds the same amount, as measured from the official algorithm, so readings match it more closely.", comment: "Sensor-age adjustment warning: what it does"))
-
-                    Text(LocalizedString("It raises readings: by up to about 18 mg/dL (1 mmol/L) during the first day, peaking around 5 to 6 hours after the sensor starts, and by a few mg/dL in the last days of wear. In the first 9 hours, low readings are raised more, for example a reading of 40 mg/dL (2.2 mmol/L) by about 30 mg/dL (1.7 mmol/L).", comment: "Sensor-age adjustment warning: how much it raises readings"))
-
-                    Text(LocalizedString("Raised low readings can delay low alerts and make Loop dose as if glucose were higher. There is no evidence that the adjusted values are more accurate than unadjusted ones; they only match the official reader more closely.", comment: "Sensor-age adjustment warning: the risk"))
-
-                    Text(LocalizedString("Use this only if you understand the effect and check fingerstick glucose when a reading doesn't match how you feel, especially on a new sensor.", comment: "Sensor-age adjustment warning: who should use it"))
-
-                    Button(LocalizedString("Turn on the sensor-age adjustment", comment: "Button to turn on the sensor-age adjustment"), role: .destructive, action: onEnable)
-                        .buttonStyle(.borderedProminent)
-                        .frame(maxWidth: .infinity)
-                }
-                .padding()
-            }
-            .navigationTitle(LocalizedString("Sensor-age adjustment", comment: "Title of the sensor-age adjustment warning"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(LocalizedString("Cancel", comment: "Button to close a warning without turning the setting on"), action: onCancel)
-                }
-            }
-        }
-        .interactiveDismissDisabled()
     }
 }
 

@@ -455,11 +455,28 @@ final class OfficialAgeOffsetTests: XCTestCase {
         }
     }
 
-    func testToggleIsOffByDefault() {
+    func testToggleIsOnWhenNeverSet() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        XCTAssertTrue(Features.officialAgeOffsetEnabled(in: defaults))
+    }
+
+    func testToggleKeepsAnExplicitChoice() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        defaults.set(false, forKey: Features.officialAgeOffsetKey)
+        XCTAssertFalse(Features.officialAgeOffsetEnabled(in: defaults))
+        defaults.set(true, forKey: Features.officialAgeOffsetKey)
+        XCTAssertTrue(Features.officialAgeOffsetEnabled(in: defaults))
+    }
+
+    func testToggleReadsTheStandardDefaults() {
         let defaults = UserDefaults.standard
         let saved = defaults.object(forKey: Features.officialAgeOffsetKey)
         defer { defaults.set(saved, forKey: Features.officialAgeOffsetKey) }
         defaults.removeObject(forKey: Features.officialAgeOffsetKey)
+        XCTAssertTrue(Features.officialAgeOffsetEnabled)
+        Features.officialAgeOffsetEnabled = false
         XCTAssertFalse(Features.officialAgeOffsetEnabled)
     }
 }

@@ -27,10 +27,14 @@ public final class Features {
     static public let officialAgeOffsetKey = "com.loopkit.libre.officialAgeOffset"
 
     /// Add the official reader's sensor-age offset to readings (`GlucoseAlgorithm.OfficialAgeOffset`).
-    /// Off by default: it raises readings on a new sensor, lows most of all.
+    /// On unless the user turned it off.
     static public var officialAgeOffsetEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: officialAgeOffsetKey) }
+        get { officialAgeOffsetEnabled(in: .standard) }
         set { UserDefaults.standard.set(newValue, forKey: officialAgeOffsetKey) }
+    }
+
+    static func officialAgeOffsetEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.optionalBool(forKey: officialAgeOffsetKey) ?? true
     }
 
     static var currentMinimumDirectUpdateInterval: TimeInterval {

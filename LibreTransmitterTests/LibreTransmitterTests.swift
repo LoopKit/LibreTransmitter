@@ -772,13 +772,29 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(Features.minimumDirectUpdateInterval(oneMinuteReadingsEnabled: false), 270)
     }
 
-    func testGlucoseSmoothingDefaultsToThePreviousGlucoseAverage() {
+    func testGlucoseSmoothingDefaultsToTemperatureWhenNothingWasStored() {
         let defaults = UserDefaults(suiteName: #function)!
         defaults.removePersistentDomain(forName: #function)
 
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .temperature)
+        XCTAssertFalse(defaults.glucoseSmoothingEnabled)
+        XCTAssertTrue(defaults.temperatureSmoothingEnabled)
+    }
+
+    func testGlucoseSmoothingKeepsAChosenModeOverTheOldSetting() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+
+        defaults.set(false, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
+        defaults.glucoseSmoothingMode = .glucose
         XCTAssertEqual(defaults.glucoseSmoothingMode, .glucose)
-        XCTAssertTrue(defaults.glucoseSmoothingEnabled)
-        XCTAssertFalse(defaults.temperatureSmoothingEnabled)
+
+        defaults.set(true, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
+        defaults.glucoseSmoothingMode = .off
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .off)
+
+        defaults.glucoseSmoothingMode = .temperature
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .temperature)
     }
 
     func testGlucoseSmoothingModes() {
@@ -804,9 +820,24 @@ class LibreTransmitterTests: XCTestCase {
 
         defaults.set(false, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
         XCTAssertEqual(defaults.glucoseSmoothingMode, .off)
+    }
+
+    func testGlucoseSmoothingTurnedOnBeforeTheModeStaysGlucose() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
 
         defaults.set(true, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
         XCTAssertEqual(defaults.glucoseSmoothingMode, .glucose)
+    }
+
+    func testGlucoseSmoothingIgnoresAnUnknownStoredMode() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+
+        defaults.set("median", forKey: "com.loopkit.libreGlucoseSmoothingMode")
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .temperature)
+        defaults.set(false, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .off)
     }
 
     func testTrendUsesSmoothedGlucoseValues() {
