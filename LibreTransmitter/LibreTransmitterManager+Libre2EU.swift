@@ -117,6 +117,7 @@ extension LibreTransmitterManagerV3 {
         // stops then too. The FRAM/transmitter path stops on the sensor's own state byte instead.
         guard !Self.isPastWearLimit(age: bleData.age, maxAge: sensor.maxAge) else {
             logger.debug("sensor age \(bleData.age) is past its wear limit \(sensor.maxAge), not reporting readings")
+            recordSensorPastWearLimit(sensor, age: bleData.age, now: now)
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.expiredSensor))
             }
@@ -124,7 +125,8 @@ extension LibreTransmitterManagerV3 {
         }
 
 
-        verifySensorChange(for: sensor.uuid, activatedAt: Date() - TimeInterval(minutes: Double(bleData.age)))
+        verifySensorChange(for: sensor.uuid, activatedAt: Date() - TimeInterval(minutes: Double(bleData.age)),
+                           maxWearMinutes: sensor.maxAge)
            
         
 
@@ -223,6 +225,25 @@ extension LibreTransmitterManagerV3 {
             return true
         }
         return hasDeliveredReading
+    }
+
+    /// Stores a sensor `age` minutes old that is past its wear limit as the current sensor with its
+    /// dates, so the HUD shows it expired and its end is recorded although none of its readings are used
+    func recordSensorPastWearLimit(_ sensor: Sensor, age: Int, now: Date) {
+        let activatedAt = now - TimeInterval(minutes: Double(age))
+        verifySensorChange(for: sensor.uuid, activatedAt: activatedAt, maxWearMinutes: sensor.maxAge)
+        updateSensorTimes(activatedAt: activatedAt, expiresAt: activatedAt + TimeInterval(minutes: Double(sensor.maxAge)),
+                          maxWearMinutes: sensor.maxAge)
+        let serial = Self.serialNumber(of: sensor)
+        updateManagerState { $0.sensorSerial = serial }
+        updateSensorStatus()
+    }
+
+    /// The serial number of a sensor paired for Libre 2 direct. It starts with the product family,
+    /// patchInfo[2]'s high nibble.
+    static func serialNumber(of sensor: Sensor) -> String? {
+        let family = sensor.patchInfo.count > 2 ? SensorFamily(rawValue: Int(sensor.patchInfo[2] >> 4)) ?? .libre2 : .libre2
+        return SensorSerialNumber(withUID: sensor.uuid, sensorFamily: family)?.serialNumber
     }
 
     /// Whether a BLE update at `now` is allowed after one at `lastUpdate`.

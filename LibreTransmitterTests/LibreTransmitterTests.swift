@@ -65,6 +65,21 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 30_000, maxAge: 0))
     }
 
+    func testSensorStartEventUsesTheSensorsWearTime() {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        typealias M = LibreTransmitterManagerV3
+        let fifteenDays = M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: 21_600)
+        XCTAssertEqual(fifteenDays.expectedLifetime, .days(15))
+        XCTAssertEqual(fifteenDays.date, activatedAt)
+        XCTAssertEqual(fifteenDays.type, .sensorStart)
+        XCTAssertEqual(fifteenDays.deviceIdentifier, "abc")
+        XCTAssertEqual(fifteenDays.warmupPeriod, .hours(1))
+        XCTAssertEqual(M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: 20_160).expectedLifetime, .days(14))
+        // Unknown wear time: 14.5 days
+        XCTAssertEqual(M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: 0).expectedLifetime, .hours(348))
+        XCTAssertEqual(M.sensorStartEvent(sensorId: "abc", activatedAt: activatedAt, maxWearMinutes: nil).expectedLifetime, .hours(348))
+    }
+
     private func hudStatus(minutesSinceStart: Double?, minutesLeft: Double?, maxWearMinutes: Int = 20_160,
                            minutesSinceReading: Double?, state: SensorState? = nil, notDetected: Bool = false,
                            isPaired: Bool = true) -> SensorHUDStatus? {
@@ -381,6 +396,50 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertNil(SensorHUDBadge.badge(for: .warmup, timeLeft: nil))
     }
 
+    private func sensorIssueEvent(_ status: SensorHUDStatus?, sensorId: String? = "abc", reportedFor: String? = nil,
+                                  reportedCode: String? = nil) -> PersistedCgmEvent? {
+        LibreTransmitterManagerV3.sensorIssueEvent(status: status, sensorId: sensorId, reportedFor: reportedFor,
+                                                   reportedCode: reportedCode, date: Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    func testSensorIssueEventOnEnteringFailedOrNotDetected() throws {
+        let failed = try XCTUnwrap(sensorIssueEvent(.failed))
+        XCTAssertEqual(failed.type, .sensorIssue)
+        XCTAssertEqual(failed.deviceIdentifier, "abc")
+        XCTAssertEqual(failed.date, Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(failed.error?.code, "sensorFailed")
+        XCTAssertEqual(failed.error?.isFatal, true)
+
+        let notDetected = try XCTUnwrap(sensorIssueEvent(.notDetected))
+        XCTAssertEqual(notDetected.error?.code, "sensorNotDetected")
+        XCTAssertEqual(notDetected.error?.isFatal, false)
+        // From one issue to the other
+        XCTAssertEqual(sensorIssueEvent(.notDetected, reportedFor: "abc", reportedCode: "sensorFailed")?.error?.code, "sensorNotDetected")
+        XCTAssertEqual(sensorIssueEvent(.failed, reportedFor: "abc", reportedCode: "sensorNotDetected")?.error?.code, "sensorFailed")
+        // The same issue reported for another sensor
+        XCTAssertNotNil(sensorIssueEvent(.failed, reportedFor: "def", reportedCode: "sensorFailed"))
+    }
+
+    func testNoSensorIssueEventWhileInTheStateOrForOtherStates() {
+        // Still in the state, also after a relaunch: the issue recorded is saved
+        XCTAssertNil(sensorIssueEvent(.failed, reportedFor: "abc", reportedCode: "sensorFailed"))
+        XCTAssertNil(sensorIssueEvent(.notDetected, reportedFor: "abc", reportedCode: "sensorNotDetected"))
+        for status: SensorHUDStatus? in [nil, .expired, .notStarted, .warmup, .signalLoss] {
+            XCTAssertNil(sensorIssueEvent(status))
+        }
+        XCTAssertNil(sensorIssueEvent(.failed, sensorId: nil), "no sensor known")
+    }
+
+    func testSensorIssueClearsOnlyOnceTheTransmitterReportsTheSensorWorking() {
+        typealias M = LibreTransmitterManagerV3
+        XCTAssertTrue(M.sensorIssueHasCleared(status: nil, hasSensorReport: true))
+        XCTAssertTrue(M.sensorIssueHasCleared(status: .signalLoss, hasSensorReport: true))
+        XCTAssertFalse(M.sensorIssueHasCleared(status: .failed, hasSensorReport: true))
+        XCTAssertFalse(M.sensorIssueHasCleared(status: .notDetected, hasSensorReport: true))
+        // After a relaunch, before the transmitter reports, the status comes from saved dates only
+        XCTAssertFalse(M.sensorIssueHasCleared(status: nil, hasSensorReport: false))
+    }
+
     private func lifecycleProgress(_ status: SensorHUDStatus?, minutesSinceStart: Double?, minutesLeft: Double? = nil,
                                    maxWearMinutes: Int = 20_160) -> SensorLifecycleProgress? {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -438,6 +497,220 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(lifecycleProgress(.expired, minutesSinceStart: 20_200), expired)
         XCTAssertEqual(lifecycleProgress(.expired, minutesSinceStart: nil), expired, "expired by the sensor's own state")
         XCTAssertEqual(lifecycleProgress(nil, minutesSinceStart: 20_160), expired)
+    }
+
+    private func sensorEndEvent(_ status: SensorHUDStatus?, sensorId: String? = "abc", endReportedFor: String? = nil,
+                                minutesPastExpiry: Double? = 30, maxWearMinutes: Int = 20_160) -> PersistedCgmEvent? {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        return LibreTransmitterManagerV3.sensorEndEvent(
+            status: status, sensorId: sensorId, endReportedFor: endReportedFor,
+            expiresAt: minutesPastExpiry.map { now - .minutes($0) }, maxWearMinutes: maxWearMinutes, now: now)
+    }
+
+    func testSensorEndEventWhenTheSensorExpires() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = try XCTUnwrap(sensorEndEvent(.expired))
+        XCTAssertEqual(event.type, .sensorEnd)
+        XCTAssertEqual(event.deviceIdentifier, "abc")
+        XCTAssertEqual(event.date, now - .minutes(30), "dated at the sensor's expiry")
+        XCTAssertNil(event.failureMessage)
+
+        // Expiry not known, or the sensor says it expired before its end date: now
+        XCTAssertEqual(sensorEndEvent(.expired, minutesPastExpiry: nil)?.date, now)
+        XCTAssertEqual(sensorEndEvent(.expired, minutesPastExpiry: -60)?.date, now)
+        XCTAssertEqual(sensorEndEvent(.expired, maxWearMinutes: 0)?.date, now)
+    }
+
+    func testSensorEndEventWhenTheSensorFails() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = try XCTUnwrap(sensorEndEvent(.failed, minutesPastExpiry: -600))
+        XCTAssertEqual(event.type, .sensorEnd)
+        XCTAssertEqual(event.date, now)
+        XCTAssertNotNil(event.failureMessage)
+        // Even past its expiry date, a failure ends the session now
+        XCTAssertEqual(sensorEndEvent(.failed)?.date, now)
+    }
+
+    func testNoSensorEndEventWhileTheSessionRuns() {
+        for status: SensorHUDStatus? in [nil, .notDetected, .notStarted, .warmup, .signalLoss] {
+            XCTAssertNil(sensorEndEvent(status), "\(String(describing: status))")
+        }
+        XCTAssertNil(sensorEndEvent(.expired, sensorId: nil), "no sensor known")
+    }
+
+    func testSensorEndEventIsRecordedOncePerSensor() {
+        XCTAssertNil(sensorEndEvent(.expired, endReportedFor: "abc"))
+        XCTAssertNil(sensorEndEvent(.failed, endReportedFor: "abc"), "an expired sensor that then fails")
+        // A new sensor that has ended
+        XCTAssertNotNil(sensorEndEvent(.expired, sensorId: "def", endReportedFor: "abc"))
+    }
+
+    func testSensorEndEventIsNotRecordedAgainAfterARelaunch() {
+        var state = runningSensor
+        state.sensorEndReportedFor = "abc"
+        let restored = LibreCGMManagerState(rawValue: state.rawValue)
+        XCTAssertEqual(restored.sensorEndReportedFor, "abc")
+        XCTAssertNil(sensorEndEvent(.expired, endReportedFor: restored.sensorEndReportedFor))
+        XCTAssertNil(LibreCGMManagerState(rawValue: runningSensor.rawValue).sensorEndReportedFor)
+    }
+
+    // The status follows the clock, but the end is recorded once however the clock moves
+    func testClockSteppedPastTheExpiryAndBack() throws {
+        let expiresAt = try XCTUnwrap(runningSensor.expiresAt)
+        func status(at now: Date) -> SensorHUDStatus? {
+            LibreTransmitterManagerV3.sensorHUDStatus(
+                now: now, isPaired: true, sensorState: nil, sensorNotDetected: false, activatedAt: runningSensor.activatedAt,
+                expiresAt: expiresAt, maxWearMinutes: 20_160, lastReadingDate: now - .minutes(1))
+        }
+        func endEvent(at now: Date, reportedFor: String?) -> PersistedCgmEvent? {
+            LibreTransmitterManagerV3.sensorEndEvent(status: status(at: now), sensorId: "abc", endReportedFor: reportedFor,
+                                                     expiresAt: expiresAt, maxWearMinutes: 20_160, now: now)
+        }
+
+        let ahead = expiresAt + .hours(3)
+        XCTAssertEqual(status(at: ahead), .expired)
+        XCTAssertEqual(endEvent(at: ahead, reportedFor: nil)?.date, expiresAt, "dated at the expiry, not the clock")
+        XCTAssertTrue(cgmStatus(status(at: ahead)).isInoperable)
+
+        // Back before the expiry: running again, and the end stays recorded
+        let back = expiresAt - .hours(1)
+        XCTAssertNil(status(at: back))
+        XCTAssertFalse(cgmStatus(status(at: back)).isInoperable)
+        XCTAssertNil(endEvent(at: back, reportedFor: "abc"))
+        XCTAssertNil(endEvent(at: expiresAt + .minutes(1), reportedFor: "abc"), "not recorded a second time")
+        XCTAssertEqual(SensorLifecycleProgress.hud(now: back, status: status(at: back), activatedAt: runningSensor.activatedAt,
+                                                   expiresAt: expiresAt, maxWearMinutes: 20_160)?.timeRemaining, .hours(1))
+    }
+
+    func testManagerStateDecodesWhatItCanOfIncompleteRawState() throws {
+        let activatedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let previous = LibreSensorRecord(serial: "3MH0001", activatedAt: activatedAt - .days(14), endedAt: activatedAt,
+                                         endReason: .expired)
+        let full = LibreCGMManagerState(
+            activatedAt: activatedAt, expiresAt: activatedAt + .days(14), sensorMaxMinutesWearTime: 20_160,
+            latestReadingDate: activatedAt + .days(1), sensorEndReportedFor: "abc", sensorEndReason: .failed,
+            sensorSerial: "3MH0002", previousSensor: previous, unpairedSensor: previous,
+            sensorIssueReportedFor: "abc", sensorIssueCode: "sensorFailed")
+        XCTAssertEqual(LibreCGMManagerState(rawValue: full.rawValue), full)
+
+        func decoded(_ change: (inout CGMManager.RawStateValue) -> Void) -> LibreCGMManagerState {
+            var raw = full.rawValue
+            change(&raw)
+            return LibreCGMManagerState(rawValue: raw)
+        }
+        func decodedChangingPreviousSensor(_ change: @escaping (inout [String: Any]) -> Void) -> LibreCGMManagerState {
+            decoded { raw in
+                var previous = raw["previousSensor"] as? [String: Any] ?? [:]
+                change(&previous)
+                raw["previousSensor"] = previous
+            }
+        }
+
+        var expected = full
+        expected.sensorMaxMinutesWearTime = 0
+        XCTAssertEqual(decoded { $0["sensorMaxMinutesWearTime"] = nil }, expected, "no wear limit")
+
+        expected = full
+        expected.previousSensor = nil
+        XCTAssertEqual(decodedChangingPreviousSensor { $0["endedAt"] = nil }, expected, "a previous sensor without its end is dropped alone")
+
+        expected = full
+        expected.previousSensor?.serial = nil
+        XCTAssertEqual(decodedChangingPreviousSensor { $0["serial"] = nil }, expected, "a previous sensor without a serial")
+
+        expected = full
+        expected.previousSensor = nil
+        XCTAssertEqual(decodedChangingPreviousSensor { $0["endReason"] = "lost" }, expected, "an end reason this version does not know")
+
+        expected = full
+        expected.sensorEndReason = nil
+        XCTAssertEqual(decoded { $0["sensorEndReason"] = "lost" }, expected)
+
+        for key in full.rawValue.keys {
+            let state = decoded { $0[key] = nil }
+            XCTAssertEqual(state.rawValue.count, full.rawValue.count - (key == "sensorMaxMinutesWearTime" ? 0 : 1), key)
+        }
+    }
+
+    func testSensorChangeForgetsTheReportedSensorEnd() throws {
+        let previousSensor = UserDefaults.standard.currentSensor
+        defer { UserDefaults.standard.currentSensor = previousSensor }
+        UserDefaults.standard.currentSensor = "abc"
+        var state = runningSensor
+        state.sensorEndReportedFor = "abc"
+        let manager = try XCTUnwrap(LibreTransmitterManagerV3(rawState: state.rawValue))
+
+        manager.verifySensorChange(for: Data([0x01, 0x02]), activatedAt: Date())
+        XCTAssertNil(manager.managerState.value.sensorEndReportedFor)
+        XCTAssertEqual(UserDefaults.standard.currentSensor, "0102")
+    }
+
+    func testSensorChangeKeepsThePreviousSensor() throws {
+        let previousSensor = UserDefaults.standard.currentSensor
+        defer { UserDefaults.standard.currentSensor = previousSensor }
+        UserDefaults.standard.currentSensor = "abc"
+        var state = runningSensor
+        state.sensorSerial = "3MH0001"
+        let manager = try XCTUnwrap(LibreTransmitterManagerV3(rawState: state.rawValue))
+
+        manager.verifySensorChange(for: Data([0x01, 0x02]), activatedAt: Date())
+        let record = try XCTUnwrap(manager.previousSensor)
+        XCTAssertEqual(record, LibreSensorRecord(serial: "3MH0001", activatedAt: runningSensor.activatedAt,
+                                                 endedAt: try XCTUnwrap(runningSensor.latestReadingDate), endReason: .replaced))
+        XCTAssertNil(manager.managerState.value.sensorSerial, "the new sensor's serial is not known yet")
+
+        // A relaunch keeps it, and a reading from the same sensor leaves it
+        let relaunched = try XCTUnwrap(LibreTransmitterManagerV3(rawState: manager.rawState))
+        XCTAssertEqual(relaunched.previousSensor, record)
+        relaunched.verifySensorChange(for: Data([0x01, 0x02]), activatedAt: Date())
+        XCTAssertEqual(relaunched.previousSensor, record)
+    }
+
+    func testFirstSensorHasNoPreviousSensor() throws {
+        let previousSensor = UserDefaults.standard.currentSensor
+        defer { UserDefaults.standard.currentSensor = previousSensor }
+        UserDefaults.standard.currentSensor = nil
+        let manager = try XCTUnwrap(LibreTransmitterManagerV3(rawState: runningSensor.rawValue))
+        manager.verifySensorChange(for: Data([0x01, 0x02]), activatedAt: Date())
+        XCTAssertNil(manager.previousSensor)
+    }
+
+    func testPreviousSensorEndReason() throws {
+        let expiresAt = try XCTUnwrap(runningSensor.expiresAt)
+        let now = expiresAt + .hours(5)
+        var state = runningSensor
+        state.sensorEndReportedFor = "abc"
+        state.sensorEndReason = .expired
+        XCTAssertEqual(state.currentSensorRecord(sensorId: "abc", now: now)?.endReason, .expired)
+        XCTAssertEqual(state.currentSensorRecord(sensorId: "abc", now: now)?.endedAt, expiresAt, "ended at its expiry")
+
+        state.sensorEndReason = .failed
+        XCTAssertEqual(state.currentSensorRecord(sensorId: "abc", now: now)?.endReason, .failed)
+        XCTAssertEqual(state.currentSensorRecord(sensorId: "abc", now: now)?.endedAt, runningSensor.latestReadingDate,
+                       "ended at its last reading")
+
+        XCTAssertEqual(state.currentSensorRecord(sensorId: "def", now: now)?.endReason, .replaced, "another sensor's end")
+        XCTAssertNil(LibreCGMManagerState().currentSensorRecord(sensorId: "abc", now: now), "nothing known")
+    }
+
+    // Pairing clears the sensor's dates first, so the sensor is set aside until a different one follows
+    func testPairingADifferentSensorKeepsThePreviousSensor() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000) + .days(4)
+        var state = runningSensor
+        state.sensorSerial = "3MH0001"
+        let reset = LibreCGMManagerState(rawValue: state.resetForPairing(currentSensor: "abc", now: now).rawValue)
+        XCTAssertNil(reset.activatedAt)
+        XCTAssertNil(reset.previousSensor)
+
+        var changed = reset
+        changed.archiveSensor("abc", now: now)
+        XCTAssertEqual(changed.previousSensor?.serial, "3MH0001")
+        XCTAssertEqual(changed.previousSensor?.activatedAt, runningSensor.activatedAt)
+        XCTAssertEqual(changed.previousSensor?.endReason, .replaced)
+        XCTAssertNil(changed.unpairedSensor)
+
+        // Pairing again before a reading keeps what was set aside
+        XCTAssertEqual(reset.resetForPairing(currentSensor: "abc", now: now).unpairedSensor, reset.unpairedSensor)
     }
 
     override func setUp() {

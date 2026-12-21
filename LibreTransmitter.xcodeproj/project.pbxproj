@@ -132,6 +132,7 @@
 		C1C318D92A478E0000C6F29F /* HKUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C318D82A478E0000C6F29F /* HKUnit.swift */; };
 		C1D819B32AC9B60100C9416E /* LimitedQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27850BA2256724EF0020D109 /* LimitedQueue.swift */; };
 		7E576D2FA4A672651A7799D6 /* LibreTransmitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432B0E971CDFC3C50045347B /* LibreTransmitterTests.swift */; };
+		5A1C0DE10000000000000012 /* SensorSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0DE10000000000000011 /* SensorSessionTests.swift */; };
 		AAAA0000AAAA0000AAAA0001 /* Libre2Gen2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B7C50D6E0ECE47D8492AEC /* Libre2Gen2Tests.swift */; };
 		7E5766CC68C2AC29CDC1AF20 /* GlucoseAlgorithmTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E57DE074A76DC4BF850761E /* GlucoseAlgorithmTests.swift */; };
 		7E57434C1BFFF9400C9BF999 /* Libre2TrendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E577CACDB0124031A038328 /* Libre2TrendTests.swift */; };
@@ -294,6 +295,7 @@
 		432B0E8B1CDFC3C50045347B /* LibreTransmitter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LibreTransmitter.h; sourceTree = "<group>"; };
 		432B0E8D1CDFC3C50045347B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		432B0E971CDFC3C50045347B /* LibreTransmitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreTransmitterTests.swift; sourceTree = "<group>"; };
+		5A1C0DE10000000000000011 /* SensorSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorSessionTests.swift; sourceTree = "<group>"; };
 		432B0E991CDFC3C50045347B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		43A8EC7B210E661400A81379 /* LoopKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LoopKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		43A8EC82210E664300A81379 /* LibreTransmitterUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LibreTransmitterUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -626,6 +628,7 @@
 			isa = PBXGroup;
 			children = (
 				432B0E971CDFC3C50045347B /* LibreTransmitterTests.swift */,
+				5A1C0DE10000000000000011 /* SensorSessionTests.swift */,
 				E9B7C50D6E0ECE47D8492AEC /* Libre2Gen2Tests.swift */,
 				7E57DE074A76DC4BF850761E /* GlucoseAlgorithmTests.swift */,
 				7E577CACDB0124031A038328 /* Libre2TrendTests.swift */,
@@ -1103,6 +1106,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7E576D2FA4A672651A7799D6 /* LibreTransmitterTests.swift in Sources */,
+				5A1C0DE10000000000000012 /* SensorSessionTests.swift in Sources */,
 				AAAA0000AAAA0000AAAA0001 /* Libre2Gen2Tests.swift in Sources */,
 				7E5766CC68C2AC29CDC1AF20 /* GlucoseAlgorithmTests.swift in Sources */,
 				7E57434C1BFFF9400C9BF999 /* Libre2TrendTests.swift in Sources */,

@@ -118,6 +118,50 @@ public struct SensorLifecycleProgress: Equatable {
     }
 }
 
+/// A sensor that is no longer the current one, kept in the manager state as G7SensorKit keeps its
+/// previous sensor, so its serial and dates can still be looked up (for a replacement claim, say)
+public struct LibreSensorRecord: RawRepresentable, Equatable {
+    public typealias RawValue = [String: Any]
+
+    public enum EndReason: String {
+        case expired
+        case failed
+        /// Replaced while it still ran
+        case replaced
+    }
+
+    public var serial: String?
+    public var activatedAt: Date?
+    /// At its expiry when it expired by date, otherwise at its last reading
+    public var endedAt: Date
+    public var endReason: EndReason
+
+    public init(serial: String?, activatedAt: Date?, endedAt: Date, endReason: EndReason) {
+        self.serial = serial
+        self.activatedAt = activatedAt
+        self.endedAt = endedAt
+        self.endReason = endReason
+    }
+
+    public init?(rawValue: RawValue) {
+        guard let endedAt = rawValue["endedAt"] as? Date,
+              let endReason = (rawValue["endReason"] as? String).flatMap(EndReason.init(rawValue:)) else {
+            return nil
+        }
+        self.endedAt = endedAt
+        self.endReason = endReason
+        serial = rawValue["serial"] as? String
+        activatedAt = rawValue["activatedAt"] as? Date
+    }
+
+    public var rawValue: RawValue {
+        var rawValue: RawValue = ["endedAt": endedAt, "endReason": endReason.rawValue]
+        rawValue["serial"] = serial
+        rawValue["activatedAt"] = activatedAt
+        return rawValue
+    }
+}
+
 /// The sensor details Loop persists for the manager (its `rawState`), so the HUD status is known
 /// after a relaunch before the first reading. Loop drops them when the CGM manager is deleted.
 struct LibreCGMManagerState: RawRepresentable, Equatable {
@@ -128,12 +172,37 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
     var sensorMaxMinutesWearTime: Int = 0
     /// The newest reading's date, nil until the first reading after pairing
     var latestReadingDate: Date?
+    /// The sensor (UID in hex) whose sensor end event was recorded, so it is recorded once
+    var sensorEndReportedFor: String?
+    /// How that sensor ended, expired or failed
+    var sensorEndReason: LibreSensorRecord.EndReason?
+    /// The current sensor's serial number, nil until its first reading
+    var sensorSerial: String?
+    /// The sensor before the current one
+    var previousSensor: LibreSensorRecord?
+    /// The current sensor as it was when pairing started, which clears its dates: archived as the
+    /// previous sensor if a different sensor is paired
+    var unpairedSensor: LibreSensorRecord?
+    /// The sensor (UID in hex) whose sensor issue event was recorded last, so a relaunch does not record it again
+    var sensorIssueReportedFor: String?
+    /// That event's error code
+    var sensorIssueCode: String?
 
-    init(activatedAt: Date? = nil, expiresAt: Date? = nil, sensorMaxMinutesWearTime: Int = 0, latestReadingDate: Date? = nil) {
+    init(activatedAt: Date? = nil, expiresAt: Date? = nil, sensorMaxMinutesWearTime: Int = 0, latestReadingDate: Date? = nil,
+         sensorEndReportedFor: String? = nil, sensorEndReason: LibreSensorRecord.EndReason? = nil, sensorSerial: String? = nil,
+         previousSensor: LibreSensorRecord? = nil, unpairedSensor: LibreSensorRecord? = nil,
+         sensorIssueReportedFor: String? = nil, sensorIssueCode: String? = nil) {
         self.activatedAt = activatedAt
         self.expiresAt = expiresAt
         self.sensorMaxMinutesWearTime = sensorMaxMinutesWearTime
         self.latestReadingDate = latestReadingDate
+        self.sensorEndReportedFor = sensorEndReportedFor
+        self.sensorEndReason = sensorEndReason
+        self.sensorSerial = sensorSerial
+        self.previousSensor = previousSensor
+        self.unpairedSensor = unpairedSensor
+        self.sensorIssueReportedFor = sensorIssueReportedFor
+        self.sensorIssueCode = sensorIssueCode
     }
 
     init(rawValue: RawValue) {
@@ -141,6 +210,13 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
         expiresAt = rawValue["expiresAt"] as? Date
         sensorMaxMinutesWearTime = rawValue["sensorMaxMinutesWearTime"] as? Int ?? 0
         latestReadingDate = rawValue["latestReadingDate"] as? Date
+        sensorEndReportedFor = rawValue["sensorEndReportedFor"] as? String
+        sensorEndReason = (rawValue["sensorEndReason"] as? String).flatMap(LibreSensorRecord.EndReason.init(rawValue:))
+        sensorSerial = rawValue["sensorSerial"] as? String
+        previousSensor = (rawValue["previousSensor"] as? LibreSensorRecord.RawValue).flatMap(LibreSensorRecord.init(rawValue:))
+        unpairedSensor = (rawValue["unpairedSensor"] as? LibreSensorRecord.RawValue).flatMap(LibreSensorRecord.init(rawValue:))
+        sensorIssueReportedFor = rawValue["sensorIssueReportedFor"] as? String
+        sensorIssueCode = rawValue["sensorIssueCode"] as? String
     }
 
     var rawValue: RawValue {
@@ -148,7 +224,48 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
         rawValue["activatedAt"] = activatedAt
         rawValue["expiresAt"] = expiresAt
         rawValue["latestReadingDate"] = latestReadingDate
+        rawValue["sensorEndReportedFor"] = sensorEndReportedFor
+        rawValue["sensorEndReason"] = sensorEndReason?.rawValue
+        rawValue["sensorSerial"] = sensorSerial
+        rawValue["previousSensor"] = previousSensor?.rawValue
+        rawValue["unpairedSensor"] = unpairedSensor?.rawValue
+        rawValue["sensorIssueReportedFor"] = sensorIssueReportedFor
+        rawValue["sensorIssueCode"] = sensorIssueCode
         return rawValue
+    }
+
+    /// The record of the current sensor `sensorId` (its UID in hex) as it is let go `now`: expired or
+    /// failed when its end was recorded, otherwise replaced. Nil when nothing is known about it.
+    func currentSensorRecord(sensorId: String, now: Date) -> LibreSensorRecord? {
+        guard activatedAt != nil || sensorSerial != nil else {
+            return nil
+        }
+        let endReason = sensorEndReportedFor == sensorId ? sensorEndReason ?? .expired : .replaced
+        var endedAt = latestReadingDate ?? now
+        if endReason == .expired, sensorMaxMinutesWearTime > 0, let expiresAt, expiresAt <= now {
+            endedAt = expiresAt
+        }
+        return LibreSensorRecord(serial: sensorSerial, activatedAt: activatedAt, endedAt: endedAt, endReason: endReason)
+    }
+
+    /// Keeps the sensor `previousId` that a different sensor replaces as the previous sensor, or the
+    /// one set aside when pairing started, and forgets its serial
+    mutating func archiveSensor(_ previousId: String, now: Date) {
+        if let record = currentSensorRecord(sensorId: previousId, now: now) ?? unpairedSensor {
+            previousSensor = record
+        }
+        unpairedSensor = nil
+        sensorSerial = nil
+    }
+
+    /// The state once pairing starts (`resetManager`) with the sensor `currentSensor` (UID in hex): the
+    /// current sensor's details are cleared but set aside, see `unpairedSensor`. Its recorded end is
+    /// kept so re-pairing the same ended sensor does not record its end again.
+    func resetForPairing(currentSensor: String?, now: Date) -> LibreCGMManagerState {
+        LibreCGMManagerState(sensorEndReportedFor: sensorEndReportedFor, sensorEndReason: sensorEndReason,
+                             previousSensor: previousSensor,
+                             unpairedSensor: currentSensor.flatMap { currentSensorRecord(sensorId: $0, now: now) } ?? unpairedSensor,
+                             sensorIssueReportedFor: sensorIssueReportedFor, sensorIssueCode: sensorIssueCode)
     }
 
     /// Whether the wear limit differs, or a sensor date by more than 2 minutes: computed from whole
@@ -280,8 +397,26 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         + ",\n Calibrationdata: \(c)"
     }
     
-    public func verifySensorChange(for sensor: Data, activatedAt: Date) {
-        
+    /// The sensor start event recorded for a new sensor. Its expected lifetime is the sensor's own
+    /// wear limit in minutes (`maxWearMinutes`) when known (above 0), otherwise 14.5 days.
+    static func sensorStartEvent(sensorId: String, activatedAt: Date, maxWearMinutes: Int?) -> PersistedCgmEvent {
+        let expectedLifetime: TimeInterval
+        if let maxWearMinutes, maxWearMinutes > 0 {
+            expectedLifetime = .minutes(Double(maxWearMinutes))
+        } else {
+            expectedLifetime = .hours(24 * 14 + 12)
+        }
+        return PersistedCgmEvent(
+            date: activatedAt,
+            type: .sensorStart,
+            deviceIdentifier: sensorId,
+            expectedLifetime: expectedLifetime,
+            warmupPeriod: .hours(1)
+        )
+    }
+
+    public func verifySensorChange(for sensor: Data, activatedAt: Date, maxWearMinutes: Int? = nil) {
+
         let sensorId = sensor.hexEncodedString()
         let currentSensor = UserDefaults.standard.currentSensor
         
@@ -295,25 +430,21 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         logDeviceCommunication("New sensor \(sensorId) discovered, activated at \(activatedAt)", type: .connection)
         
         logger.debug("\(#function) sensorchange detected")
+        if let currentSensor {
+            updateManagerState { $0.archiveSensor(currentSensor, now: Date()) }
+        }
         clearSensorTimes()
 
-        let event = PersistedCgmEvent(
-                        date: activatedAt,
-                        type: .sensorStart,
-                        deviceIdentifier: sensorId,
-                        expectedLifetime: .hours(24 * 14 + 12),
-                        warmupPeriod: .hours(1)
-                        )
-        
-        delegate.notify { delegate in
-            await delegate?.cgmManager(self, hasNew: [event])
-        }
-        
-        
+        reportCgmEvents([Self.sensorStartEvent(sensorId: sensorId, activatedAt: activatedAt, maxWearMinutes: maxWearMinutes)])
+
         UserDefaults.standard.currentSensor = sensorId
-        
-        
-        
+        // After the sensor is switched, so the previous sensor's end is never recorded twice
+        updateManagerState { state in
+            state.sensorEndReportedFor = nil
+            state.sensorEndReason = nil
+            state.sensorIssueReportedFor = nil
+            state.sensorIssueCode = nil
+        }
     }
 
     public var debugDescription: String {
@@ -428,7 +559,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         glucoseInfoObservable = GlucoseInfo()
         lastSensorState.value = nil
         sensorNotDetected.value = false
-        updateManagerState { $0 = LibreCGMManagerState() }
+        let currentSensor = UserDefaults.standard.currentSensor
+        updateManagerState { $0 = $0.resetForPairing(currentSensor: currentSensor, now: Date()) }
         updateSensorStatus()
 
     }
@@ -540,6 +672,52 @@ extension LibreTransmitterManagerV3 {
         return nil
     }
 
+    /// The sensor issue event to record for the sensor `sensorId` (its UID in hex) with HUD status
+    /// `status`: failed or not detected, unless that issue was the last one recorded for it (`reportedFor`,
+    /// with error code `reportedCode`, kept across relaunches).
+    static func sensorIssueEvent(status: SensorHUDStatus?, sensorId: String?, reportedFor: String?, reportedCode: String?,
+                                 date: Date) -> PersistedCgmEvent? {
+        guard let sensorId else {
+            return nil
+        }
+        let error: CgmEventError
+        switch status {
+        case .failed:
+            error = CgmEventError(code: "sensorFailed", message: "The sensor reports a failure", isFatal: true)
+        case .notDetected:
+            error = CgmEventError(code: "sensorNotDetected", message: "The transmitter does not detect a sensor")
+        default:
+            return nil
+        }
+        guard reportedFor != sensorId || reportedCode != error.code else {
+            return nil
+        }
+        return PersistedCgmEvent(date: date, type: .sensorIssue, deviceIdentifier: sensorId, error: error)
+    }
+
+    /// Whether a recorded sensor issue is over: the status is neither failed nor not detected, and comes
+    /// from what the transmitter reported since launch (`hasSensorReport`), not only from saved dates
+    static func sensorIssueHasCleared(status: SensorHUDStatus?, hasSensorReport: Bool) -> Bool {
+        hasSensorReport && status != .failed && status != .notDetected
+    }
+
+    /// The sensor end event to record for the sensor `sensorId` (its UID in hex) with HUD status `status`:
+    /// once its session ends by expiry or failure, unless already recorded for it (`endReportedFor`), as
+    /// G7SensorKit and LibreLoop do. Dated at the sensor's expiry when it has expired by date (known wear
+    /// limit, `maxWearMinutes` above 0), otherwise `now`.
+    static func sensorEndEvent(status: SensorHUDStatus?, sensorId: String?, endReportedFor: String?,
+                               expiresAt: Date?, maxWearMinutes: Int, now: Date) -> PersistedCgmEvent? {
+        guard status == .expired || status == .failed, let sensorId, sensorId != endReportedFor else {
+            return nil
+        }
+        var date = now
+        if status == .expired, maxWearMinutes > 0, let expiresAt, expiresAt <= now {
+            date = expiresAt
+        }
+        return PersistedCgmEvent(date: date, type: .sensorEnd, deviceIdentifier: sensorId,
+                                 failureMessage: status == .failed ? "The sensor reports a failure" : nil)
+    }
+
     /// The status Loop reads for a sensor with HUD status `sensorStatus` and the persisted `state`. The
     /// session is valid for a paired sensor whose start is known (`activatedAt`) until it can give no more
     /// readings without the user: expired, failed, not started or not detected, as G7SensorKit and LibreLoop
@@ -580,6 +758,11 @@ extension LibreTransmitterManagerV3 {
         return SensorHUDBadge.badge(for: sensorHUDStatus, timeLeft: timeLeft)
     }
 
+    /// The sensor before the current one, for settings
+    public var previousSensor: LibreSensorRecord? {
+        managerState.value.previousSensor
+    }
+
     /// The newest reading's date, kept across relaunches; nil before the current sensor's first reading
     public var latestReadingDate: Date? {
         managerState.value.latestReadingDate
@@ -606,12 +789,14 @@ extension LibreTransmitterManagerV3 {
         }
     }
 
-    /// Forgets the previous sensor's dates and wear limit
+    /// Forgets the previous sensor's dates, wear limit and last reading, so the new sensor shows no
+    /// signal loss before its first reading
     func clearSensorTimes() {
         updateManagerState { state in
             state.activatedAt = nil
             state.expiresAt = nil
             state.sensorMaxMinutesWearTime = 0
+            state.latestReadingDate = nil
         }
     }
 
@@ -654,6 +839,60 @@ extension LibreTransmitterManagerV3 {
                               state: managerState.value, device: proxy?.device)
     }
 
+    /// Records the current sensor's end event once its session has ended. Checked on every status
+    /// update: a new sensor that has already ended leaves the HUD status unchanged.
+    private func recordSensorEndIfNeeded(status: SensorHUDStatus?) {
+        let sensorId = UserDefaults.standard.currentSensor
+        var event: PersistedCgmEvent?
+        updateManagerState { state in
+            event = Self.sensorEndEvent(status: status, sensorId: sensorId, endReportedFor: state.sensorEndReportedFor,
+                                        expiresAt: state.expiresAt, maxWearMinutes: state.sensorMaxMinutesWearTime, now: Date())
+            if event != nil {
+                state.sensorEndReportedFor = sensorId
+                state.sensorEndReason = status == .failed ? .failed : .expired
+            }
+        }
+        if let event {
+            logger.debug("Recording sensor end")
+            reportCgmEvents([event])
+        }
+    }
+
+    /// Sensor events are dated from the phone's clock and the sensor's age in whole minutes, so up to this
+    /// far ahead is rounding, dated now
+    static let futureEventTolerance: TimeInterval = .minutes(2)
+
+    /// `events` split into those to record, the ones dated up to `futureEventTolerance` after `now` dated
+    /// `now`, and those dated further ahead, dropped as CGMBLEKit drops them: clock skew or an odd sensor
+    /// age would put them in Loop's history ahead of every reading.
+    static func eventsNotInTheFuture(_ events: [PersistedCgmEvent], now: Date) -> (kept: [PersistedCgmEvent], dropped: [PersistedCgmEvent]) {
+        var kept = [PersistedCgmEvent]()
+        var dropped = [PersistedCgmEvent]()
+        for var event in events {
+            if event.date.timeIntervalSince(now) > futureEventTolerance {
+                dropped.append(event)
+            } else {
+                event.date = min(event.date, now)
+                kept.append(event)
+            }
+        }
+        return (kept, dropped)
+    }
+
+    /// Hands sensor events to Loop, none dated in the future, see `eventsNotInTheFuture`
+    func reportCgmEvents(_ events: [PersistedCgmEvent]) {
+        let (kept, dropped) = Self.eventsNotInTheFuture(events, now: Date())
+        for event in dropped {
+            logDeviceCommunication("Not recording the \(event.type) event dated \(event.date), which is in the future", type: .error)
+        }
+        guard !kept.isEmpty else {
+            return
+        }
+        delegate.notify { delegate in
+            await delegate?.cgmManager(self, hasNew: kept)
+        }
+    }
+
     /// Tells Loop when the HUD status or the CGM manager status has changed, so it redraws the HUD
     /// and updates the sensor session
     func updateSensorStatus() {
@@ -669,15 +908,38 @@ extension LibreTransmitterManagerV3 {
             cgmStatusChanged = reported != cgmStatus
             reported = cgmStatus
         }
-        guard hudChanged || cgmStatusChanged else {
-            return
+        recordSensorEndIfNeeded(status: status)
+        if hudChanged || cgmStatusChanged {
+            if hudChanged {
+                logger.debug("HUD sensor status changed to \(String(describing: status))")
+            }
+            statusObservers.forEach { $0.cgmManager(self, didUpdate: cgmStatus) }
+            delegate.notify { delegate in
+                delegate?.cgmManager(self, didUpdate: cgmStatus)
+            }
         }
-        if hudChanged {
-            logger.debug("HUD sensor status changed to \(String(describing: status))")
+        recordSensorIssueIfNeeded(status: status)
+    }
+
+    /// Records a sensor issue event when the sensor fails or is not found, once per issue, and
+    /// forgets it once the transmitter reports the sensor working again
+    private func recordSensorIssueIfNeeded(status: SensorHUDStatus?) {
+        let sensorId = UserDefaults.standard.currentSensor
+        let hasSensorReport = lastSensorState.value != nil
+        var event: PersistedCgmEvent?
+        updateManagerState { state in
+            event = Self.sensorIssueEvent(status: status, sensorId: sensorId, reportedFor: state.sensorIssueReportedFor,
+                                          reportedCode: state.sensorIssueCode, date: Date())
+            if let event {
+                state.sensorIssueReportedFor = sensorId
+                state.sensorIssueCode = event.error?.code
+            } else if Self.sensorIssueHasCleared(status: status, hasSensorReport: hasSensorReport) {
+                state.sensorIssueReportedFor = nil
+                state.sensorIssueCode = nil
+            }
         }
-        statusObservers.forEach { $0.cgmManager(self, didUpdate: cgmStatus) }
-        delegate.notify { delegate in
-            delegate?.cgmManager(self, didUpdate: cgmStatus)
+        if let event {
+            reportCgmEvents([event])
         }
     }
 }
@@ -769,6 +1031,7 @@ extension LibreTransmitterManagerV3 {
 
                 self.sensorInfoObservable.sensorState = sensorData.state.description
                 self.sensorInfoObservable.sensorSerial = sensorData.serialNumber
+                self.updateManagerState { $0.sensorSerial = sensorData.serialNumber }
 
                 self.glucoseInfoObservable.checksum = String(sensorData.footerCrc.byteSwapped)
 
@@ -832,9 +1095,9 @@ extension LibreTransmitterManagerV3 {
                 self.sensorInfoObservable.sensorAgeLeft = humanReadableTimeLeft
                 self.sensorInfoObservable.sensorState = "Operational"
                 self.sensorInfoObservable.sensorState = "Operational"
-                // The serial number starts with the product family, patchInfo[2]'s high nibble
-                let family = sensor.patchInfo.count > 2 ? SensorFamily(rawValue: Int(sensor.patchInfo[2] >> 4)) ?? .libre2 : .libre2
-                self.sensorInfoObservable.sensorSerial = SensorSerialNumber(withUID: sensor.uuid, sensorFamily: family)?.serialNumber ?? "-"
+                let serial = Self.serialNumber(of: sensor)
+                self.sensorInfoObservable.sensorSerial = serial ?? "-"
+                self.updateManagerState { $0.sensorSerial = serial }
 
                 if let mapping = UserDefaults.standard.calibrationMapping,
                    let calibration = self.calibrationData,

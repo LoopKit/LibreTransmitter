@@ -74,7 +74,8 @@ extension LibreTransmitterManagerV3 {
         // self.lastValidSensorData = sensorData
 
         
-        verifySensorChange(for: sensorData.uuid, activatedAt: Date() - TimeInterval(minutes: Double(sensorData.minutesSinceStart)))
+        verifySensorChange(for: sensorData.uuid, activatedAt: Date() - TimeInterval(minutes: Double(sensorData.minutesSinceStart)),
+                           maxWearMinutes: sensorData.maxMinutesWearTime)
         
         
 
