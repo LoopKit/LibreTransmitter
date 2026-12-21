@@ -19,7 +19,6 @@ public enum NotificationHelper {
         case sensorChange = "com.loopkit.libremiaomiao.sensorchange-notification"
         case invalidSensor = "com.loopkit.libremiaomiao.invalidsensor-notification"
         case lowBattery = "com.loopkit.libremiaomiao.lowbattery-notification"
-        case sensorExpire = "com.loopkit.libremiaomiao.SensorExpire-notification"
         case noBridgeSelected = "com.loopkit.libremiaomiao.noBridgeSelected-notification"
         case invalidChecksum = "com.loopkit.libremiaomiao.invalidChecksum-notification"
         case calibrationOngoing = "com.loopkit.libremiaomiao.calibration-notification"
@@ -113,10 +112,18 @@ public extension NotificationHelper {
         }
     }
 
-    static func sendInvalidSensorNotificationIfNeeded(sensorData: SensorData) {
-        let isValid = sensorData.isLikelyLibre1FRAM && (sensorData.state == .starting || sensorData.state == .ready)
+    /// Whether sensor data shows a sensor to notify about as invalid. An expired or failed sensor is left
+    /// to the sensor expired and failed alerts, so the user hears about it once.
+    static func isInvalidSensorToNotify(isLikelyLibre1FRAM: Bool, state: SensorState) -> Bool {
+        guard isLikelyLibre1FRAM else {
+            return true
+        }
+        return ![.starting, .ready, .expired, .shutdown, .failure].contains(state)
+    }
 
-        guard UserDefaults.standard.mmAlertInvalidSensorDetected && !isValid else {
+    static func sendInvalidSensorNotificationIfNeeded(sensorData: SensorData) {
+        guard UserDefaults.standard.mmAlertInvalidSensorDetected,
+              isInvalidSensorToNotify(isLikelyLibre1FRAM: sensorData.isLikelyLibre1FRAM, state: sensorData.state) else {
             logger.debug("\(#function) not sending invalidSensorDetected notification")
             return
         }
@@ -156,55 +163,6 @@ public extension NotificationHelper {
             content.sound = .default
 
             addRequest(identifier: .invalidSensor, content: content)
-        }
-    }
-
-    private static var lastSensorExpireAlert: Date?
-
-    static func sendSensorExpireAlertIfNeeded(minutesLeft: Double) {
-        guard UserDefaults.standard.mmAlertWillSoonExpire else {
-            logger.debug("\(#function) mmAlertWillSoonExpire toggle was not enabled, not sending expiresoon alarm")
-            return
-        }
-
-        guard TimeInterval(minutes: minutesLeft) < TimeInterval(hours: 24) else {
-            logger.debug("\(#function) Sensor time left was more than 24 hours, not sending notification: \(minutesLeft.twoDecimals) minutes")
-            return
-        }
-
-        let now = Date()
-        // only once per 6 hours
-        let min45 = 60.0 * 60 * 6
-
-        if let earlier = lastSensorExpireAlert {
-            if earlier.addingTimeInterval(min45) < now {
-                sendSensorExpireAlert(minutesLeft: minutesLeft)
-                lastSensorExpireAlert = now
-            } else {
-                logger.debug("\(#function) Sensor is soon expiring, but lastSensorExpireAlert was sent less than 6 hours ago, so aborting")
-            }
-        } else {
-            sendSensorExpireAlert(minutesLeft: minutesLeft)
-            lastSensorExpireAlert = now
-        }
-    }
-
-    static func sendSensorExpireAlertIfNeeded(sensorData: SensorData) {
-        sendSensorExpireAlertIfNeeded(minutesLeft: Double(sensorData.minutesLeft))
-    }
-
-    private static func sendSensorExpireAlert(minutesLeft: Double) {
-        ensureCanSendNotification {
-
-            let hours = minutesLeft == 0 ? 0 : round(minutesLeft/60)
-
-            let dynamicText =  hours <= 1 ?  "minutes: \(minutesLeft.twoDecimals)" : "hours: \(hours.twoDecimals)"
-
-            let content = UNMutableNotificationContent()
-            content.title = "Sensor Ending Soon"
-            content.body = "Current Sensor is Ending soon! Sensor Life left in \(dynamicText)"
-
-            addRequest(identifier: .sensorExpire, content: content, deleteOld: true)
         }
     }
 }

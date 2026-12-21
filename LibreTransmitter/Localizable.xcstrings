@@ -1764,6 +1764,26 @@
         }
       }
     },
+    "Sensor Connection Problem" : {
+      "comment" : "Alert title when connecting to a Libre 2 sensor keeps failing",
+      "extractionState" : "manual"
+    },
+    "Sensor Expired" : {
+      "comment" : "Alert title when the sensor has expired",
+      "extractionState" : "manual"
+    },
+    "Sensor Expires in 2 Hours" : {
+      "comment" : "Alert title 2 hours before the sensor expires",
+      "extractionState" : "manual"
+    },
+    "Sensor Expires in 24 Hours" : {
+      "comment" : "Alert title 24 hours before the sensor expires",
+      "extractionState" : "manual"
+    },
+    "Sensor Failed" : {
+      "comment" : "Alert title when the sensor has failed",
+      "extractionState" : "manual"
+    },
     "U" : {
       "comment" : "The short unit display string for international units of insulin",
       "extractionState" : "stale",
@@ -2051,6 +2071,10 @@
         }
       }
     },
+    "Your phone keeps failing to connect to your sensor. Keep your phone near the sensor, and close other apps that connect to it. If readings do not come back, tap Reconnect Now in the CGM settings." : {
+      "comment" : "Alert body when connecting to a Libre 2 sensor keeps failing",
+      "extractionState" : "manual"
+    },
     "Your phone or app is not enabled for NFC communications, which is needed to pair to libre2 sensors" : {
       "comment" : "Recovery suggestion for PairingError.nfcNotSupported",
       "localizations" : {
@@ -2193,6 +2217,22 @@
           }
         }
       }
+    },
+    "Your sensor ends in about 2 hours. A new sensor needs up to an hour before readings start, so change it soon to keep the gap short." : {
+      "comment" : "Alert body 2 hours before the sensor expires",
+      "extractionState" : "manual"
+    },
+    "Your sensor ends in about a day. Have a new sensor ready." : {
+      "comment" : "Alert body 24 hours before the sensor expires",
+      "extractionState" : "manual"
+    },
+    "Your sensor has ended and no longer sends readings. Replace it to get glucose readings again." : {
+      "comment" : "Alert body when the sensor has expired",
+      "extractionState" : "manual"
+    },
+    "Your sensor has stopped working and is not sending readings. Replace it now. Check your glucose with a meter in the meantime." : {
+      "comment" : "Alert body when the sensor has failed",
+      "extractionState" : "manual"
     }
   },
   "version" : "1.0"

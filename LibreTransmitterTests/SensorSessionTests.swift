@@ -12,9 +12,17 @@ import LoopKit
 /// Records what the manager tells Loop
 nonisolated final class RecordingCGMManagerDelegate: CGMManagerDelegate {
     private let recorded = Locked<(events: [PersistedCgmEvent], statuses: [CGMManagerStatus])>(([], []))
+    private let alerts = Locked<(issued: [LoopKit.Alert], retracted: [LoopKit.Alert.Identifier], deletionRequested: Bool)>(([], [], false))
 
     var events: [PersistedCgmEvent] { recorded.value.events }
     var statuses: [CGMManagerStatus] { recorded.value.statuses }
+    var issuedAlerts: [LoopKit.Alert] { alerts.value.issued }
+    var retractedAlerts: [LoopKit.Alert.Identifier] { alerts.value.retracted }
+    var deletionRequested: Bool { alerts.value.deletionRequested }
+
+    func forgetAlerts() {
+        alerts.mutate { $0.issued = []; $0.retracted = [] }
+    }
 
     func events(of type: CgmEventType) -> [PersistedCgmEvent] {
         events.filter { $0.type == type }
@@ -28,8 +36,12 @@ nonisolated final class RecordingCGMManagerDelegate: CGMManagerDelegate {
         recorded.mutate { $0.statuses.append(status) }
     }
 
-    func issueAlert(_ alert: LoopKit.Alert) async {}
-    func retractAlert(identifier: LoopKit.Alert.Identifier) async {}
+    func issueAlert(_ alert: LoopKit.Alert) async {
+        alerts.mutate { $0.issued.append(alert) }
+    }
+    func retractAlert(identifier: LoopKit.Alert.Identifier) async {
+        alerts.mutate { $0.retracted.append(identifier) }
+    }
     func doesIssuedAlertExist(identifier: LoopKit.Alert.Identifier) async throws -> Bool { false }
     func lookupAllUnretracted(managerIdentifier: String) async throws -> [PersistedAlert] { [] }
     func lookupAllUnacknowledgedUnretracted(managerIdentifier: String) async throws -> [PersistedAlert] { [] }
@@ -39,7 +51,9 @@ nonisolated final class RecordingCGMManagerDelegate: CGMManagerDelegate {
     func deviceManagerControlDidBecomeReady(_ manager: DeviceManager) async {}
     func startDateToFilterNewData(for manager: CGMManager) async -> Date? { nil }
     func cgmManager(_ manager: CGMManager, hasNew readingResult: CGMReadingResult) async {}
-    func cgmManagerWantsDeletion(_ manager: CGMManager) async {}
+    func cgmManagerWantsDeletion(_ manager: CGMManager) async {
+        alerts.mutate { $0.deletionRequested = true }
+    }
     func cgmManagerDidUpdateState(_ manager: CGMManager) async {}
     func credentialStoragePrefix(for manager: CGMManager) -> String { "test" }
 }
@@ -185,6 +199,20 @@ class SensorSessionTests: XCTestCase {
         XCTAssertEqual(recorder.events(of: .sensorIssue).map(\.deviceIdentifier), [uidA.hexEncodedString(), uidB.hexEncodedString()])
     }
 
+    func testDeletingAndAddingTheCGMAgainRecordsTheSensorStartAgain() async {
+        let (manager, recorder) = pairedManager()
+        manager.verifySensorChange(for: uidA, activatedAt: Date() - .hours(2), maxWearMinutes: 20_160)
+        await delivered(manager)
+        XCTAssertEqual(recorder.events(of: .sensorStart).count, 1)
+
+        await manager.delete()
+        XCTAssertNil(UserDefaults.standard.currentSensor)
+        let (added, afterAdding) = pairedManager()
+        added.verifySensorChange(for: uidA, activatedAt: Date() - .hours(2), maxWearMinutes: 20_160)
+        await delivered(added)
+        XCTAssertEqual(afterAdding.events(of: .sensorStart).map(\.deviceIdentifier), [uidA.hexEncodedString()])
+    }
+
     func testAnExpiredSensorIsReportedOnceAndANewOneAgain() async {
         let now = Date()
         let expired = LibreCGMManagerState(activatedAt: now - .days(14) - .hours(1), expiresAt: now - .hours(1),
@@ -219,6 +247,107 @@ class SensorSessionTests: XCTestCase {
         XCTAssertEqual(manager.sensorHUDStatus, .expired)
         XCTAssertEqual(recorder.events(of: .sensorEnd).count, 1)
         XCTAssertEqual(recorder.events(of: .sensorStart).count, 1, "the same sensor")
+    }
+
+    func testTheExpiryAlertsAreScheduledOnceAcrossARelaunch() async {
+        let (manager, recorder) = pairedManager(state: runningSensor)
+        UserDefaults.standard.currentSensor = uidA.hexEncodedString()
+        manager.updateSensorStatus()
+        manager.updateSensorStatus()
+        await delivered(manager)
+
+        let issued = recorder.issuedAlerts
+        XCTAssertEqual(Set(issued.map(\.identifier.alertIdentifier)),
+                       ["sensorExpiringSoon", "sensorExpiringImminently", "sensorExpired"])
+        XCTAssertTrue(issued.allSatisfy { $0.identifier.managerIdentifier == manager.pluginIdentifier })
+        XCTAssertTrue(issued.allSatisfy { if case .delayed = $0.trigger { return true } else { return false } })
+
+        let (relaunched, afterRelaunch) = pairedManager(state: LibreCGMManagerState(rawValue: manager.rawState))
+        relaunched.updateSensorStatus()
+        await delivered(relaunched)
+        XCTAssertEqual(afterRelaunch.issuedAlerts, [])
+    }
+
+    func testANewSensorRetractsTheAlertsOfTheOldOne() async {
+        let (manager, recorder) = pairedManager(state: runningSensor)
+        UserDefaults.standard.currentSensor = uidA.hexEncodedString()
+        manager.lastSensorState.value = .failure
+        manager.updateSensorStatus()
+        await delivered(manager)
+        XCTAssertTrue(recorder.issuedAlerts.contains { $0.identifier.alertIdentifier == "sensorFailed" && $0.interruptionLevel == .critical })
+        recorder.forgetAlerts()
+
+        manager.verifySensorChange(for: uidB, activatedAt: Date() - .hours(2), maxWearMinutes: 20_160)
+        await delivered(manager)
+        XCTAssertEqual(Set(recorder.retractedAlerts.map(\.alertIdentifier)), Set(LibreLifecycleAlert.allCases.map(\.rawValue)))
+        XCTAssertNil(manager.managerState.value.sensorFailedAlertIssuedFor)
+        XCTAssertNil(manager.managerState.value.lifecycleAlertsScheduledFor)
+    }
+
+    func testAConnectionProblemIsAlertedOnceUntilTheSensorSendsAgain() async {
+        let (manager, recorder) = pairedManager(state: runningSensor)
+        manager.libreDeviceConnectionKeepsFailing(failures: 6)
+        manager.libreDeviceConnectionKeepsFailing(failures: 7)
+        await delivered(manager)
+        let issued = recorder.issuedAlerts.filter { $0.identifier.alertIdentifier == "connectionProblem" }
+        XCTAssertEqual(issued.count, 1)
+        XCTAssertEqual(issued.first?.interruptionLevel, .timeSensitive)
+
+        let (relaunched, afterRelaunch) = pairedManager(state: LibreCGMManagerState(rawValue: manager.rawState))
+        relaunched.libreDeviceConnectionKeepsFailing(failures: 8)
+        await delivered(relaunched)
+        XCTAssertEqual(afterRelaunch.issuedAlerts, [])
+
+        relaunched.connectionProblemIsOver()
+        relaunched.connectionProblemIsOver()
+        await delivered(relaunched)
+        XCTAssertEqual(afterRelaunch.retractedAlerts.map(\.alertIdentifier), ["connectionProblem"])
+        XCTAssertFalse(relaunched.managerState.value.connectionProblemAlertIssued)
+    }
+
+    func testAnExpiredOrFailedSensorHasNoConnectionProblem() async {
+        let now = Date()
+        var expired = LibreCGMManagerState(activatedAt: now - .days(14) - .hours(1), expiresAt: now - .hours(1),
+                                           sensorMaxMinutesWearTime: 20_160, latestReadingDate: now - .hours(1))
+        expired.connectionProblemAlertIssued = true
+        let (manager, recorder) = pairedManager(state: expired)
+        UserDefaults.standard.currentSensor = uidA.hexEncodedString()
+
+        // Issued while it still worked, retracted once it has expired
+        manager.updateSensorStatus()
+        await delivered(manager)
+        XCTAssertEqual(manager.sensorHUDStatus, .expired)
+        XCTAssertTrue(recorder.retractedAlerts.contains { $0.alertIdentifier == "connectionProblem" })
+        XCTAssertFalse(manager.managerState.value.connectionProblemAlertIssued)
+
+        manager.libreDeviceConnectionKeepsFailing(failures: 6)
+        await delivered(manager)
+        XCTAssertFalse(recorder.issuedAlerts.contains { $0.identifier.alertIdentifier == "connectionProblem" })
+
+        let (failed, failedRecorder) = pairedManager(state: runningSensor)
+        failed.lastSensorState.value = .failure
+        failed.libreDeviceConnectionKeepsFailing(failures: 6)
+        await delivered(failed)
+        XCTAssertFalse(failedRecorder.issuedAlerts.contains { $0.identifier.alertIdentifier == "connectionProblem" })
+        XCTAssertFalse(failed.managerState.value.connectionProblemAlertIssued)
+    }
+
+    func testTheConnectionProblemIsRetractedOnlyForAnEndedSensor() {
+        for status in [nil, SensorHUDStatus.warmup, .signalLoss, .notDetected, .notStarted, .expired, .failed] {
+            var state = runningSensor
+            state.connectionProblemAlertIssued = true
+            let plan = state.planLifecycleAlerts(status: status, sensorId: "a", hasSensorReport: true, now: Date())
+            let ended = status == .expired || status == .failed
+            XCTAssertEqual(plan.retract.contains(.connectionProblem), ended, "\(String(describing: status))")
+            XCTAssertEqual(state.connectionProblemAlertIssued, !ended)
+        }
+    }
+
+    func testDeletingRetractsEveryAlertFirst() async {
+        let (manager, recorder) = pairedManager(state: runningSensor)
+        await manager.delete()
+        XCTAssertEqual(Set(recorder.retractedAlerts.map(\.alertIdentifier)), Set(LibreLifecycleAlert.allCases.map(\.rawValue)))
+        XCTAssertTrue(recorder.deletionRequested)
     }
 
 

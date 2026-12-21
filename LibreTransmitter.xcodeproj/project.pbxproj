@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		CE82EB359D752A0C819DE9B4 /* SensorPairingService+Gen2.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4DB57404712A26857CF4A91 /* SensorPairingService+Gen2.swift */; };
 		DAA338F752B3FD9BB75736C5 /* Libre2Gen2DirectHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA616EC527DA7EC59C555931 /* Libre2Gen2DirectHandler.swift */; };
+		5A1C0DE10000000000000048 /* Libre2LinkHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0DE10000000000000047 /* Libre2LinkHealth.swift */; };
 		AE22D23E8C08098D558E9274 /* Libre2Gen2Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2492CF59D030F0D5E0CD9C15 /* Libre2Gen2Connection.swift */; };
 		CEE42AB80362E4CDAFF6B2A5 /* Libre2Gen2.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30DA987323EAC081D631809 /* Libre2Gen2.swift */; };
 		AB0334A32AD373C328306F3F /* Libre2Gen2Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46F1DEDEA3CE0FCE5554F806 /* Libre2Gen2Credentials.swift */; };
@@ -93,6 +94,7 @@
 		27DD8F2A269106A100649010 /* ViewExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27DD8F29269106A100649010 /* ViewExtensions.swift */; };
 		27ED67BA26990D6B003E5DAB /* GenericObservableObject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27ED67B926990D6B003E5DAB /* GenericObservableObject.swift */; };
 		27F93B2A2816B7FF00EE39A7 /* LibreTransmitterManager+Libre2EU.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F93B292816B7FF00EE39A7 /* LibreTransmitterManager+Libre2EU.swift */; };
+		5A1C0DE10000000000000044 /* LibreTransmitterManager+Alerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0DE10000000000000043 /* LibreTransmitterManager+Alerts.swift */; };
 		27F93B2C2816B93900EE39A7 /* LibreTransmitterManager+Transmitters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F93B2B2816B93900EE39A7 /* LibreTransmitterManager+Transmitters.swift */; };
 		27FED6CC26C275A8001BD5E4 /* ic_bubble_mini_3-2.png in Resources */ = {isa = PBXBuildFile; fileRef = 27FED6CB26C275A8001BD5E4 /* ic_bubble_mini_3-2.png */; };
 		27FED6CD26C275A8001BD5E4 /* ic_bubble_mini_3-2.png in Resources */ = {isa = PBXBuildFile; fileRef = 27FED6CB26C275A8001BD5E4 /* ic_bubble_mini_3-2.png */; };
@@ -105,6 +107,7 @@
 		43A8EC91210E676500A81379 /* LibreTransmitterManager+UI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A8EC8E210E676500A81379 /* LibreTransmitterManager+UI.swift */; };
 		43A8EC95210E67B000A81379 /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 43A8EC94210E67B000A81379 /* HealthKit.framework */; };
 		43A8EC9D210E68CE00A81379 /* LibreTransmitterManagerV3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A8EC9C210E68CE00A81379 /* LibreTransmitterManagerV3.swift */; };
+		5A1C0DE10000000000000042 /* LibreLifecycleAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0DE10000000000000041 /* LibreLifecycleAlert.swift */; };
 		B40BF26623ABD4E700A43CEE /* LibreTransmitterPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40BF26523ABD4E700A43CEE /* LibreTransmitterPlugin.swift */; };
 		B40BF26823ABD55200A43CEE /* OSLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40BF26723ABD55200A43CEE /* OSLog.swift */; };
 		B40BF26923ABD55200A43CEE /* OSLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40BF26723ABD55200A43CEE /* OSLog.swift */; };
@@ -133,6 +136,7 @@
 		C1D819B32AC9B60100C9416E /* LimitedQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27850BA2256724EF0020D109 /* LimitedQueue.swift */; };
 		7E576D2FA4A672651A7799D6 /* LibreTransmitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432B0E971CDFC3C50045347B /* LibreTransmitterTests.swift */; };
 		5A1C0DE10000000000000012 /* SensorSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0DE10000000000000011 /* SensorSessionTests.swift */; };
+		5A1C0DE10000000000000046 /* LibreLifecycleAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0DE10000000000000045 /* LibreLifecycleAlertTests.swift */; };
 		AAAA0000AAAA0000AAAA0001 /* Libre2Gen2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B7C50D6E0ECE47D8492AEC /* Libre2Gen2Tests.swift */; };
 		7E5766CC68C2AC29CDC1AF20 /* GlucoseAlgorithmTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E57DE074A76DC4BF850761E /* GlucoseAlgorithmTests.swift */; };
 		7E57434C1BFFF9400C9BF999 /* Libre2TrendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E577CACDB0124031A038328 /* Libre2TrendTests.swift */; };
@@ -215,6 +219,7 @@
 		E9B7C50D6E0ECE47D8492AEC /* Libre2Gen2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Tests.swift; sourceTree = "<group>"; };
 		D4DB57404712A26857CF4A91 /* SensorPairingService+Gen2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SensorPairingService+Gen2.swift"; sourceTree = "<group>"; };
 		DA616EC527DA7EC59C555931 /* Libre2Gen2DirectHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2DirectHandler.swift; sourceTree = "<group>"; };
+		5A1C0DE10000000000000047 /* Libre2LinkHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2LinkHealth.swift; sourceTree = "<group>"; };
 		2492CF59D030F0D5E0CD9C15 /* Libre2Gen2Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Connection.swift; sourceTree = "<group>"; };
 		F30DA987323EAC081D631809 /* Libre2Gen2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2.swift; sourceTree = "<group>"; };
 		46F1DEDEA3CE0FCE5554F806 /* Libre2Gen2Credentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Credentials.swift; sourceTree = "<group>"; };
@@ -288,6 +293,7 @@
 		27ED67B926990D6B003E5DAB /* GenericObservableObject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenericObservableObject.swift; sourceTree = "<group>"; };
 		27F1592E26CAF6BE00EBA666 /* GenericThrottler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenericThrottler.swift; sourceTree = "<group>"; };
 		27F93B292816B7FF00EE39A7 /* LibreTransmitterManager+Libre2EU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibreTransmitterManager+Libre2EU.swift"; sourceTree = "<group>"; };
+		5A1C0DE10000000000000043 /* LibreTransmitterManager+Alerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibreTransmitterManager+Alerts.swift"; sourceTree = "<group>"; };
 		27F93B2B2816B93900EE39A7 /* LibreTransmitterManager+Transmitters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibreTransmitterManager+Transmitters.swift"; sourceTree = "<group>"; };
 		27FED6CB26C275A8001BD5E4 /* ic_bubble_mini_3-2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ic_bubble_mini_3-2.png"; sourceTree = "<group>"; };
 		3B0FD2A92D803C6100E5E921 /* LoopKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LoopKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -296,6 +302,7 @@
 		432B0E8D1CDFC3C50045347B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		432B0E971CDFC3C50045347B /* LibreTransmitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreTransmitterTests.swift; sourceTree = "<group>"; };
 		5A1C0DE10000000000000011 /* SensorSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorSessionTests.swift; sourceTree = "<group>"; };
+		5A1C0DE10000000000000045 /* LibreLifecycleAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreLifecycleAlertTests.swift; sourceTree = "<group>"; };
 		432B0E991CDFC3C50045347B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		43A8EC7B210E661400A81379 /* LoopKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LoopKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		43A8EC82210E664300A81379 /* LibreTransmitterUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LibreTransmitterUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -305,6 +312,7 @@
 		43A8EC8E210E676500A81379 /* LibreTransmitterManager+UI.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "LibreTransmitterManager+UI.swift"; sourceTree = "<group>"; };
 		43A8EC94210E67B000A81379 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		43A8EC9C210E68CE00A81379 /* LibreTransmitterManagerV3.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LibreTransmitterManagerV3.swift; sourceTree = "<group>"; };
+		5A1C0DE10000000000000041 /* LibreLifecycleAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreLifecycleAlert.swift; sourceTree = "<group>"; };
 		A9ED4DAE225EB9390080DEBA /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS.sdk/System/Library/Frameworks/HealthKit.framework; sourceTree = DEVELOPER_DIR; };
 		B40BF25E23ABD47400A43CEE /* LibreTransmitterPlugin.loopplugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LibreTransmitterPlugin.loopplugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		B40BF26023ABD47400A43CEE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -481,6 +489,7 @@
 				2746C73B26D91FC900E31BD9 /* Libre2DirectTransmitter.swift */,
 				DA616EC527DA7EC59C555931 /* Libre2Gen2DirectHandler.swift */,
 				2492CF59D030F0D5E0CD9C15 /* Libre2Gen2Connection.swift */,
+				5A1C0DE10000000000000047 /* Libre2LinkHealth.swift */,
 				27850BCC256725E80020D109 /* BubbleTransmitter.swift */,
 				27850BCA256725E70020D109 /* MiaomiaoTransmitter.swift */,
 			);
@@ -615,8 +624,10 @@
 				27850D0C25672CA60020D109 /* LibreGlucose.swift */,
 				B66D1F722E6A813000471149 /* Localizable.xcstrings */,
 				43A8EC9C210E68CE00A81379 /* LibreTransmitterManagerV3.swift */,
+				5A1C0DE10000000000000041 /* LibreLifecycleAlert.swift */,
 				27F93B2B2816B93900EE39A7 /* LibreTransmitterManager+Transmitters.swift */,
 				27F93B292816B7FF00EE39A7 /* LibreTransmitterManager+Libre2EU.swift */,
+				5A1C0DE10000000000000043 /* LibreTransmitterManager+Alerts.swift */,
 				432B0E8B1CDFC3C50045347B /* LibreTransmitter.h */,
 				432B0E8D1CDFC3C50045347B /* Info.plist */,
 				B40BF26723ABD55200A43CEE /* OSLog.swift */,
@@ -629,6 +640,7 @@
 			children = (
 				432B0E971CDFC3C50045347B /* LibreTransmitterTests.swift */,
 				5A1C0DE10000000000000011 /* SensorSessionTests.swift */,
+				5A1C0DE10000000000000045 /* LibreLifecycleAlertTests.swift */,
 				E9B7C50D6E0ECE47D8492AEC /* Libre2Gen2Tests.swift */,
 				7E57DE074A76DC4BF850761E /* GlucoseAlgorithmTests.swift */,
 				7E577CACDB0124031A038328 /* Libre2TrendTests.swift */,
@@ -991,6 +1003,7 @@
 				2746C73C26D91FC900E31BD9 /* Libre2DirectTransmitter.swift in Sources */,
 				DAA338F752B3FD9BB75736C5 /* Libre2Gen2DirectHandler.swift in Sources */,
 				AE22D23E8C08098D558E9274 /* Libre2Gen2Connection.swift in Sources */,
+				5A1C0DE10000000000000048 /* Libre2LinkHealth.swift in Sources */,
 				27F93B2C2816B93900EE39A7 /* LibreTransmitterManager+Transmitters.swift in Sources */,
 				C1AF65982A49C902008D0690 /* SelectionState.swift in Sources */,
 				C1C318CD2A47468D00C6F29F /* BluetoothSearch.swift in Sources */,
@@ -998,6 +1011,7 @@
 				27850DA625672F1E0020D109 /* MiaomiaoTransmitter.swift in Sources */,
 				B40BF26823ABD55200A43CEE /* OSLog.swift in Sources */,
 				43A8EC9D210E68CE00A81379 /* LibreTransmitterManagerV3.swift in Sources */,
+				5A1C0DE10000000000000042 /* LibreLifecycleAlert.swift in Sources */,
 				274557C82979EA38003B027B /* LoggerExtension.swift in Sources */,
 				C1C318CE2A4746A800C6F29F /* GenericThrottler.swift in Sources */,
 				27850D9825672F130020D109 /* BubbleTransmitter.swift in Sources */,
@@ -1038,6 +1052,7 @@
 				27DD8F26268FA75A00649010 /* SensorInfo.swift in Sources */,
 				27850DC425672F640020D109 /* GlucoseSmoothing.swift in Sources */,
 				27F93B2A2816B7FF00EE39A7 /* LibreTransmitterManager+Libre2EU.swift in Sources */,
+				5A1C0DE10000000000000044 /* LibreTransmitterManager+Alerts.swift in Sources */,
 				27850DCF25672F780020D109 /* CRC.swift in Sources */,
 				2764E86126FC6DC10016A585 /* Features.swift in Sources */,
 				27850CF925672C0C0020D109 /* UIApplication+metadata.swift in Sources */,
@@ -1107,6 +1122,7 @@
 			files = (
 				7E576D2FA4A672651A7799D6 /* LibreTransmitterTests.swift in Sources */,
 				5A1C0DE10000000000000012 /* SensorSessionTests.swift in Sources */,
+				5A1C0DE10000000000000046 /* LibreLifecycleAlertTests.swift in Sources */,
 				AAAA0000AAAA0000AAAA0001 /* Libre2Gen2Tests.swift in Sources */,
 				7E5766CC68C2AC29CDC1AF20 /* GlucoseAlgorithmTests.swift in Sources */,
 				7E57434C1BFFF9400C9BF999 /* Libre2TrendTests.swift in Sources */,

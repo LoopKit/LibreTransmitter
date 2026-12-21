@@ -67,6 +67,7 @@ extension LibreTransmitterManagerV3 {
     
     public func libreSensorDidUpdate(with bleData: Libre2.LibreBLEResponse, and Device: LibreTransmitterMetadata) {
         self.logger.debug("got sensordata: \(String(describing: bleData))")
+        connectionProblemIsOver()
         let typeDesc = Device.sensorType().debugDescription
 
         let now = Date()
@@ -105,12 +106,6 @@ extension LibreTransmitterManagerV3 {
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.noCalibrationData))
             }
             return
-        }
-
-        if sensor.maxAge > 0 {
-            let minutesLeft = Double(sensor.maxAge - bleData.age)
-            NotificationHelper.sendSensorExpireAlertIfNeeded(minutesLeft: minutesLeft)
-
         }
 
         // Past its wear limit the sensor's readings are no longer reported, as the official reader

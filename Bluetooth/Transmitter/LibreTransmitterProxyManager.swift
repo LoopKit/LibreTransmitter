@@ -40,10 +40,13 @@ public protocol LibreTransmitterDelegate: AnyObject {
 
     func noLibreTransmitterSelected()
     func libreManagerDidRestoreState(found peripherals: [CBPeripheral], connected to: CBPeripheral?)
+    /// Libre 2 direct: `failures` connections in a row failed without a packet
+    func libreDeviceConnectionKeepsFailing(failures: Int)
 }
 
 extension LibreTransmitterDelegate {
     func noLibreTransmitterSelected() {}
+    public func libreDeviceConnectionKeepsFailing(failures: Int) {}
     public func libreManagerDidRestoreState(found peripherals: [CBPeripheral], connected to: CBPeripheral?) {}
 
 }
@@ -52,6 +55,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
    
     
     public func libreSensorDidUpdate(with bleData: Libre2.LibreBLEResponse, and Device: LibreTransmitterMetadata) {
+        linkHealth.didReceivePacket(at: Date())
         dispatchToDelegate { manager in
             manager.delegate?.libreSensorDidUpdate(with: bleData, and: Device)
         }
@@ -136,6 +140,8 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     var writeCharacteristic: CBCharacteristic?
 
     var sensorData: SensorData?
+
+    private var linkHealth = Libre2LinkHealth()
 
     public var identifier: UUID? {
         peripheral?.identifier
@@ -573,6 +579,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             central.stopScan()
         }
         state = .Connected
+        linkHealth.didConnect()
         // self.lastConnectedIdentifier = peripheral.identifier.uuidString
         // Discover all Services. This might be helpful if writing is needed some time
         peripheral.discoverServices(serviceUUIDs)
@@ -586,6 +593,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             logger.error("Did fail to connect peripheral error: \(error.localizedDescription)")
         }
         state = .Disconnected
+        if linkHealth.didFailToConnect() {
+            reportConnectionProblem()
+        }
 
         self.reconnect()
     }
@@ -624,6 +634,9 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         logger.debug("Did disconnect peripheral while state: \(String(describing: self.state.rawValue)))")
         if let error {
             logger.error("Did disconnect peripheral error: \(error.localizedDescription)")
+        }
+        if linkHealth.didDisconnect(), state != .DisconnectingDueToButtonPress {
+            reportConnectionProblem()
         }
 
         switch state {
@@ -763,6 +776,18 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         logger.debug("Did Write value \(String(describing: characteristic.value?.hexEncodedString())) for characteristic \(String(characteristic.debugDescription))")
         self.activePlugin?.didWrite(peripheral, characteristics: characteristic)
 
+    }
+
+    /// Only for a Libre 2 sensor connected directly: a transmitter's own link to the sensor is not ours
+    private func reportConnectionProblem() {
+        guard activePlugin is Libre2DirectTransmitter else {
+            return
+        }
+        let failures = linkHealth.failuresWithoutPacket
+        logger.error("\(failures) connections in a row gave no data, telling the user")
+        dispatchToDelegate { manager in
+            manager.delegate?.libreDeviceConnectionKeepsFailing(failures: failures)
+        }
     }
 
     func requestData() {

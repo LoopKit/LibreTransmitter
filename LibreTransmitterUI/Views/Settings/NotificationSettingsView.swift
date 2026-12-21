@@ -15,22 +15,16 @@ struct NotificationSettingsView: View {
         case mmAlertInvalidSensorDetected = "com.loopkit.libreInvalidSensorDetected"
         case mmAlertNewSensorDetected = "com.loopkit.libreNewSensorDetected"
         case mmAlertNoSensorDetected = "com.loopkit.libreNoSensorDetected"
-        case mmAlertSensorSoonExpire = "com.loopkit.libreAlertSensorSoonExpire"
     }
 
     @AppStorage(Key.mmAlertLowBatteryWarning.rawValue) var mmAlertLowBatteryWarning: Bool = true
     @AppStorage(Key.mmAlertInvalidSensorDetected.rawValue) var mmAlertInvalidSensorDetected: Bool = true
     @AppStorage(Key.mmAlertNewSensorDetected.rawValue) var mmAlertNewSensorDetected: Bool = true
     @AppStorage(Key.mmAlertNoSensorDetected.rawValue) var mmAlertNoSensorDetected: Bool = true
-    @AppStorage(Key.mmAlertSensorSoonExpire.rawValue) var mmAlertSensorSoonExpire: Bool = true
 
     var additionalNotificationsSection: some View {
-        Section(header: Text(LocalizedString("Additional notification types", comment: "Text describing heading for additional notification types for third party transmitters"))) {
-            Toggle("Low battery", isOn: $mmAlertLowBatteryWarning)
-            Toggle("Invalid sensor", isOn: $mmAlertInvalidSensorDetected)
-            Toggle("Sensor change", isOn: $mmAlertNewSensorDetected)
-            Toggle("Sensor not found", isOn: $mmAlertNoSensorDetected)
-            Toggle("Sensor expires soon", isOn: $mmAlertSensorSoonExpire)
+        Section(header: Text(LocalizedString("Additional notification types", comment: "Text describing heading for additional notification types for third party transmitters")),
+                footer: Text(LocalizedString("Alerts when your sensor is about to expire, has expired or has failed come through Loop's alerts.", comment: "Footer of the notification settings, about the sensor alerts that come through Loop"))) {
 
         }
     }

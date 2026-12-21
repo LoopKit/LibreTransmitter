@@ -60,8 +60,6 @@ extension LibreTransmitterManagerV3 {
 
         recordSensorState(sensorData.state)
 
-        NotificationHelper.sendSensorExpireAlertIfNeeded(sensorData: sensorData)
-
         guard sensorData.state == .ready || sensorData.state == .starting else {
             logger.debug("got sensordata with valid crcs, but sensor is either expired or failed")
             delegate.notify { delegate in

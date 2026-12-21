@@ -590,7 +590,8 @@ class LibreTransmitterTests: XCTestCase {
             activatedAt: activatedAt, expiresAt: activatedAt + .days(14), sensorMaxMinutesWearTime: 20_160,
             latestReadingDate: activatedAt + .days(1), sensorEndReportedFor: "abc", sensorEndReason: .failed,
             sensorSerial: "3MH0002", previousSensor: previous, unpairedSensor: previous,
-            sensorIssueReportedFor: "abc", sensorIssueCode: "sensorFailed")
+            sensorIssueReportedFor: "abc", sensorIssueCode: "sensorFailed", lifecycleAlertsScheduledFor: "abc|1800000000",
+            sensorFailedAlertIssuedFor: "abc", sensorExpiredAlertIssuedFor: "abc", connectionProblemAlertIssued: true)
         XCTAssertEqual(LibreCGMManagerState(rawValue: full.rawValue), full)
 
         func decoded(_ change: (inout CGMManager.RawStateValue) -> Void) -> LibreCGMManagerState {

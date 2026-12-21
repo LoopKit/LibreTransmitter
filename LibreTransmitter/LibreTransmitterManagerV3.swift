@@ -187,11 +187,21 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
     var sensorIssueReportedFor: String?
     /// That event's error code
     var sensorIssueCode: String?
+    /// What the alerts timed from the sensor's expiry were scheduled for, see `LibreLifecycleAlertSchedule.key`
+    var lifecycleAlertsScheduledFor: String?
+    /// The sensor (UID in hex) the sensor failed alert was issued for
+    var sensorFailedAlertIssuedFor: String?
+    /// The sensor (UID in hex) that reported itself expired before its known end, and was alerted about then
+    var sensorExpiredAlertIssuedFor: String?
+    /// Whether the connection problem alert is up, until the next packet from the sensor
+    var connectionProblemAlertIssued = false
 
     init(activatedAt: Date? = nil, expiresAt: Date? = nil, sensorMaxMinutesWearTime: Int = 0, latestReadingDate: Date? = nil,
          sensorEndReportedFor: String? = nil, sensorEndReason: LibreSensorRecord.EndReason? = nil, sensorSerial: String? = nil,
          previousSensor: LibreSensorRecord? = nil, unpairedSensor: LibreSensorRecord? = nil,
-         sensorIssueReportedFor: String? = nil, sensorIssueCode: String? = nil) {
+         sensorIssueReportedFor: String? = nil, sensorIssueCode: String? = nil, lifecycleAlertsScheduledFor: String? = nil,
+         sensorFailedAlertIssuedFor: String? = nil, sensorExpiredAlertIssuedFor: String? = nil,
+         connectionProblemAlertIssued: Bool = false) {
         self.activatedAt = activatedAt
         self.expiresAt = expiresAt
         self.sensorMaxMinutesWearTime = sensorMaxMinutesWearTime
@@ -203,6 +213,10 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
         self.unpairedSensor = unpairedSensor
         self.sensorIssueReportedFor = sensorIssueReportedFor
         self.sensorIssueCode = sensorIssueCode
+        self.lifecycleAlertsScheduledFor = lifecycleAlertsScheduledFor
+        self.sensorFailedAlertIssuedFor = sensorFailedAlertIssuedFor
+        self.sensorExpiredAlertIssuedFor = sensorExpiredAlertIssuedFor
+        self.connectionProblemAlertIssued = connectionProblemAlertIssued
     }
 
     init(rawValue: RawValue) {
@@ -217,6 +231,10 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
         unpairedSensor = (rawValue["unpairedSensor"] as? LibreSensorRecord.RawValue).flatMap(LibreSensorRecord.init(rawValue:))
         sensorIssueReportedFor = rawValue["sensorIssueReportedFor"] as? String
         sensorIssueCode = rawValue["sensorIssueCode"] as? String
+        lifecycleAlertsScheduledFor = rawValue["lifecycleAlertsScheduledFor"] as? String
+        sensorFailedAlertIssuedFor = rawValue["sensorFailedAlertIssuedFor"] as? String
+        sensorExpiredAlertIssuedFor = rawValue["sensorExpiredAlertIssuedFor"] as? String
+        connectionProblemAlertIssued = rawValue["connectionProblemAlertIssued"] as? Bool ?? false
     }
 
     var rawValue: RawValue {
@@ -231,6 +249,12 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
         rawValue["unpairedSensor"] = unpairedSensor?.rawValue
         rawValue["sensorIssueReportedFor"] = sensorIssueReportedFor
         rawValue["sensorIssueCode"] = sensorIssueCode
+        rawValue["lifecycleAlertsScheduledFor"] = lifecycleAlertsScheduledFor
+        rawValue["sensorFailedAlertIssuedFor"] = sensorFailedAlertIssuedFor
+        rawValue["sensorExpiredAlertIssuedFor"] = sensorExpiredAlertIssuedFor
+        if connectionProblemAlertIssued {
+            rawValue["connectionProblemAlertIssued"] = true
+        }
         return rawValue
     }
 
@@ -259,13 +283,81 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
     }
 
     /// The state once pairing starts (`resetManager`) with the sensor `currentSensor` (UID in hex): the
-    /// current sensor's details are cleared but set aside, see `unpairedSensor`. Its recorded end is
-    /// kept so re-pairing the same ended sensor does not record its end again.
+    /// current sensor's details are cleared but set aside, see `unpairedSensor`. Its recorded end, and the
+    /// alerts about its end, are kept so re-pairing the same ended sensor does not report its end again.
+    /// The timed and connection problem alerts are retracted then, so they are forgotten.
     func resetForPairing(currentSensor: String?, now: Date) -> LibreCGMManagerState {
         LibreCGMManagerState(sensorEndReportedFor: sensorEndReportedFor, sensorEndReason: sensorEndReason,
                              previousSensor: previousSensor,
                              unpairedSensor: currentSensor.flatMap { currentSensorRecord(sensorId: $0, now: now) } ?? unpairedSensor,
-                             sensorIssueReportedFor: sensorIssueReportedFor, sensorIssueCode: sensorIssueCode)
+                             sensorIssueReportedFor: sensorIssueReportedFor, sensorIssueCode: sensorIssueCode,
+                             sensorFailedAlertIssuedFor: sensorFailedAlertIssuedFor,
+                             sensorExpiredAlertIssuedFor: sensorExpiredAlertIssuedFor)
+    }
+
+    /// The lifecycle alerts to retract and to issue, with their delay (0 for now), for the sensor
+    /// `sensorId` (UID in hex) with HUD status `status`, recording what was planned so nothing is
+    /// issued twice, after a relaunch too. `hasSensorReport` is whether the status comes from what the
+    /// transmitter reported since launch, needed to call a failed sensor recovered.
+    mutating func planLifecycleAlerts(status: SensorHUDStatus?, sensorId: String?, hasSensorReport: Bool,
+                                      now: Date) -> LifecycleAlertPlan {
+        var plan = LifecycleAlertPlan()
+        // An expired or failed sensor will not connect again, and its own alert tells the user what to do
+        if Self.hasEnded(status), connectionProblemAlertIssued {
+            plan.retract.append(.connectionProblem)
+            connectionProblemAlertIssued = false
+        }
+        guard let sensorId else {
+            return plan
+        }
+        let knownExpiry = sensorMaxMinutesWearTime > 0 ? expiresAt : nil
+        if let knownExpiry {
+            let key = LibreLifecycleAlertSchedule.key(sensorId: sensorId, expiresAt: knownExpiry)
+            if lifecycleAlertsScheduledFor != key {
+                plan.retract += LibreLifecycleAlert.sessionTimed
+                plan.issue = LibreLifecycleAlertSchedule.delays(expiresAt: knownExpiry, now: now)
+                lifecycleAlertsScheduledFor = key
+            }
+        }
+        if status == .failed {
+            if sensorFailedAlertIssuedFor != sensorId {
+                plan.issue[.sensorFailed] = 0
+                sensorFailedAlertIssuedFor = sensorId
+            }
+        } else if sensorFailedAlertIssuedFor == sensorId, hasSensorReport {
+            plan.retract.append(.sensorFailed)
+            sensorFailedAlertIssuedFor = nil
+        }
+        // A sensor that reports itself expired before its known end gets no timed alert at the end
+        if status == .expired, sensorExpiredAlertIssuedFor != sensorId {
+            if knownExpiry.map({ $0 > now }) ?? true {
+                plan.issue[.sensorExpired] = 0
+            }
+            sensorExpiredAlertIssuedFor = sensorId
+        }
+        return plan
+    }
+
+    static func hasEnded(_ status: SensorHUDStatus?) -> Bool {
+        status == .expired || status == .failed
+    }
+
+    /// Whether to issue the connection problem alert now, recording it: once until the next packet, and
+    /// not for a sensor that has expired or failed, which no reconnect brings back
+    mutating func shouldIssueConnectionProblemAlert(status: SensorHUDStatus?) -> Bool {
+        guard !Self.hasEnded(status), !connectionProblemAlertIssued else {
+            return false
+        }
+        connectionProblemAlertIssued = true
+        return true
+    }
+
+    /// Forgets the alerts of the sensor being replaced
+    mutating func forgetLifecycleAlerts() {
+        lifecycleAlertsScheduledFor = nil
+        sensorFailedAlertIssuedFor = nil
+        sensorExpiredAlertIssuedFor = nil
+        connectionProblemAlertIssued = false
     }
 
     /// Whether the wear limit differs, or a sensor date by more than 2 minutes: computed from whole
@@ -280,6 +372,12 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
         return differ(activatedAt, other.activatedAt) || differ(expiresAt, other.expiresAt)
             || sensorMaxMinutesWearTime != other.sensorMaxMinutesWearTime
     }
+}
+
+/// What `planLifecycleAlerts` asks for: retractions first, then the alerts to issue with their delay, 0 for now
+struct LifecycleAlertPlan: Equatable {
+    var retract: [LibreLifecycleAlert] = []
+    var issue: [LibreLifecycleAlert: TimeInterval] = [:]
 }
 
 open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
@@ -318,10 +416,6 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
     }
 
     public var glucoseDisplay: GlucoseDisplayable?
-
-    public func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier) {
-
-    }
 
     public func getSoundBaseURL() -> URL? {
         nil
@@ -437,9 +531,11 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
 
         reportCgmEvents([Self.sensorStartEvent(sensorId: sensorId, activatedAt: activatedAt, maxWearMinutes: maxWearMinutes)])
 
+        retractLifecycleAlerts(LibreLifecycleAlert.allCases)
         UserDefaults.standard.currentSensor = sensorId
         // After the sensor is switched, so the previous sensor's end is never recorded twice
         updateManagerState { state in
+            state.forgetLifecycleAlerts()
             state.sensorEndReportedFor = nil
             state.sensorEndReason = nil
             state.sensorIssueReportedFor = nil
@@ -560,6 +656,8 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         lastSensorState.value = nil
         sensorNotDetected.value = false
         let currentSensor = UserDefaults.standard.currentSensor
+        // Scheduled again for the sensor that gets paired; a failed or expired sensor's alert stays up
+        retractLifecycleAlerts(LibreLifecycleAlert.sessionTimed + [.connectionProblem])
         updateManagerState { $0 = $0.resetForPairing(currentSensor: currentSensor, now: Date()) }
         updateSensorStatus()
 
@@ -909,6 +1007,7 @@ extension LibreTransmitterManagerV3 {
             reported = cgmStatus
         }
         recordSensorEndIfNeeded(status: status)
+        updateLifecycleAlerts(status: status)
         if hudChanged || cgmStatusChanged {
             if hudChanged {
                 logger.debug("HUD sensor status changed to \(String(describing: status))")
