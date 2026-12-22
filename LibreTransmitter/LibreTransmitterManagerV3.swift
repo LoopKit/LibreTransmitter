@@ -319,6 +319,7 @@ struct LibreCGMManagerState: RawRepresentable, Equatable {
                 lifecycleAlertsScheduledFor = key
             }
         }
+        // Only transmitters report a failed sensor. Its scheduled expiry alerts are left in place.
         if status == .failed {
             if sensorFailedAlertIssuedFor != sensorId {
                 plan.issue[.sensorFailed] = 0

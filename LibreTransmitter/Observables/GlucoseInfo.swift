@@ -75,7 +75,7 @@ public struct RecentReading: Identifiable, Equatable {
 /// The readings given to Loop in the last 3 hours, newest first. In memory only.
 public final class RecentReadings: ObservableObject {
     public static let window: TimeInterval = .hours(3)
-    /// Above the 180 one-minute readings in the window
+    /// Above the 180 readings in the window when every one-minute reading is sent
     public static let capacity = 200
 
     @Published public private(set) var readings: [RecentReading] = []
@@ -115,8 +115,9 @@ public final class RecentReadings: ObservableObject {
     }
 }
 
-/// How late the last reading is, for its age in settings. Readings come every 5 minutes, so as in
-/// G7SensorKit, past 10 whole minutes something is late and past 20 something is wrong.
+/// How late the last reading is, for its age in settings. Readings normally come every 5 minutes, or
+/// every minute when every reading is sent. As in G7SensorKit, past 10 whole minutes something is
+/// late and past 20 something is wrong.
 public enum ReadingAgeLevel: Equatable {
     case normal
     case warning

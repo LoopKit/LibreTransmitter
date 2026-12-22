@@ -20,13 +20,13 @@ struct SettingsView: View {
     @Environment(\.glucoseTintColor) private var glucoseTintColor
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    var longDateFormatter: DateFormatter = ({
+    private static let longDateFormatter: DateFormatter = {
         let df = DateFormatter()
         df.dateStyle = .long
         df.timeStyle = .long
         df.doesRelativeDateFormatting = true
         return df
-    })()
+    }()
 
     private let sessionLengthFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
@@ -339,7 +339,7 @@ struct SettingsView: View {
                                    value: LastReadingText.rate(trendRate, unit: displayGlucosePreference.unit))
                 }
                 if let date = glucoseMeasurement.date {
-                    LabeledContent(LocalizedString("Date", comment: "Title describing glucose date"), value: longDateFormatter.string(from: date))
+                    LabeledContent(LocalizedString("Date", comment: "Title describing glucose date"), value: Self.longDateFormatter.string(from: date))
                     readingAgeRow(since: date)
                 }
             } else {
@@ -601,7 +601,7 @@ struct SettingsView: View {
                     LabeledContent(LocalizedString("Projected Glucose", comment: "Row label for the projected current glucose in settings"),
                                    value: displayGlucosePreference.format(glucose))
                     LabeledContent(LocalizedString("Projected For", comment: "Row label for the time of the projected glucose in settings"),
-                                   value: longDateFormatter.string(from: date))
+                                   value: Self.longDateFormatter.string(from: date))
                 }
                 if !checksum.isEmpty {
                     LabeledContent(LocalizedString("Sensor Footer Checksum", comment: "Row label for the checksum of the sensor data footer"), value: checksum)
