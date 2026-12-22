@@ -13030,7 +13030,7 @@
       "comment" : "Settings label during sensor warmup, followed by the remaining time",
       "extractionState" : "manual"
     },
-    "Adds the official reader's sensor-age offset, so readings match the reader and LibreLink more closely: up to about 18 mg/dL (1 mmol/L) higher in the first day, more for low readings, and a few mg/dL higher in the last days of wear. Applies to every sensor and connection type, history backfill included." : {
+    "Adds the official reader's sensor-age offset, so readings match the reader and LibreLink more closely: up to about 18 mg/dL (1 mmol/L) higher in the first day, and a few mg/dL higher in the last days of wear. In the first 9 hours low readings are raised more: 40 mg/dL (2.2 mmol/L) can show as 70 mg/dL (3.9 mmol/L). This can delay low alerts and make Loop dose as if glucose were higher, and there is no evidence that the raised values are more accurate. Check with a meter when a reading doesn't match how you feel, especially on a new sensor. Applies to every sensor and connection type, history backfill included." : {
       "comment" : "Footer explaining the sensor-age adjustment",
       "extractionState" : "manual"
     },
