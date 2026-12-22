@@ -494,6 +494,19 @@ class SensorSessionTests: XCTestCase {
         waitUntil { recorder.deviceLogEntries.contains { $0.type == .error && $0.message == "libre2: could not decrypt a packet" } }
     }
 
+    func testOnlyARestoredGen2ConnectionIsMadeAgain() {
+        func lost(renewsPlugin: Bool = true, isLibre2Direct: Bool = true, isConnected: Bool = true, generation: Int? = 2) -> Bool {
+            LibreTransmitterProxyManager.lostGen2Session(renewsPlugin: renewsPlugin, isLibre2Direct: isLibre2Direct,
+                                                         isConnected: isConnected, securityGeneration: generation)
+        }
+        XCTAssertTrue(lost())
+        XCTAssertFalse(lost(renewsPlugin: false), "this run's own session")
+        XCTAssertFalse(lost(isLibre2Direct: false), "a transmitter, even with a Gen 2 sensor paired before")
+        XCTAssertFalse(lost(isConnected: false), "still connecting: no session yet")
+        XCTAssertFalse(lost(generation: 1))
+        XCTAssertFalse(lost(generation: nil))
+    }
+
     func testEventsDatedInTheFutureAreDroppedAndThoseJustAheadDatedNow() {
         let now = Date()
         func start(_ offset: TimeInterval) -> PersistedCgmEvent {

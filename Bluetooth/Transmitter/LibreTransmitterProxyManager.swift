@@ -210,14 +210,6 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         silentLinkTimer != nil
     }
     private var reconnectLoop = Libre2ReconnectLoop()
-    /// The delayed reconnect waiting to run, on the manager queue
-    private var pendingReconnect: DispatchWorkItem?
-
-    /// A connection made or ended another way makes a waiting reconnect stale
-    private func cancelPendingReconnect() {
-        pendingReconnect?.cancel()
-        pendingReconnect = nil
-    }
 
     public var identifier: UUID? {
         peripheral?.identifier
@@ -394,7 +386,6 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
     private func connect(force forceConnect: Bool = false, advertisementData: [String: Any]?) {
         dispatchPrecondition(condition: .onQueue(managerQueue))
         logger.debug("connect while state: \(String(describing: self.state.rawValue))")
-        cancelPendingReconnect()
         if centralManager.isScanning {
             centralManager.stopScan()
         }
@@ -443,7 +434,6 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         logger.debug("Disconnect manually while state \(String(describing: self.state))" )
 
         managerQueue.sync {
-            cancelPendingReconnect()
             switch self.state {
             case .Connected, .Connecting, .Notifying, .Scanning:
                 self.state = .DisconnectingDueToButtonPress  // to avoid reconnect in didDisconnetPeripheral
@@ -526,7 +516,8 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
                     // This is necessary
                     // Normally the connect() method would have set the correct plugin,
                     // however when we hit this path, it is likely a state restoration
-                    if self.activePlugin == nil || self.activePlugin?.canSupportPeripheral(peripheral) == false {
+                    let renewsPlugin = self.activePlugin == nil || self.activePlugin?.canSupportPeripheral(peripheral) == false
+                    if renewsPlugin {
                         let plugin = LibreTransmitters.getSupportedPlugins(peripheral)?.first
                         self.activePlugin = plugin?.init(delegate: self, advertisementData: nil)
 
@@ -538,6 +529,13 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
                             logger.debug("Central Manager was powered on, peripheral delegate was nil")
 
                         }
+                    }
+                    if Self.lostGen2Session(renewsPlugin: renewsPlugin, isLibre2Direct: isLibre2Direct,
+                                            isConnected: peripheral.state == .connected,
+                                            securityGeneration: UserDefaults.standard.preSelectedSensor?.securityGeneration) {
+                        deviceLog("\(peripheral.name ?? "The sensor") is still connected from before the app started, reconnecting for a new session")
+                        central.cancelPeripheralConnection(peripheral)
+                        return
                     }
                     deviceLog("Bluetooth is on and \(peripheral.name ?? "the device") is still \(peripheral.state == .connected ? "connected" : "connecting"), discovering its services again")
 
@@ -786,7 +784,6 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             central.stopScan()
         }
         state = .Connected
-        cancelPendingReconnect()
         linkHealth.didConnect()
         // self.lastConnectedIdentifier = peripheral.identifier.uuidString
         // Discover all Services. This might be helpful if writing is needed some time
@@ -849,23 +846,18 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         }
     }
 
-    /// Libre 2 direct, backing off from a reconnect loop: one delayed reconnect at a time, a later request
-    /// while one waits is part of the same one, and a connection made or ended another way cancels it
+    /// Libre 2 direct, backing off from a reconnect loop. iOS holds the connection request, so the sensor
+    /// still wakes the app if it is suspended during the wait, which a timer here would not survive. iOS
+    /// ignores the delay while the app is in the foreground, and takes only whole seconds.
     private func libre2DelayedReconnect(_ seconds: TimeInterval) {
-        state = .DelayedReconnect
-
-        guard pendingReconnect == nil else {
-            deviceLog("Already reconnecting soon")
+        guard let peripheral else {
             return
         }
-        deviceLog("Reconnecting in \(Int(seconds)) seconds")
+        deviceLog("Reconnecting in \(Int(seconds)) seconds, or now if the app is open")
         self.reset()
-        let reconnect = DispatchWorkItem { [weak self] in
-            self?.pendingReconnect = nil
-            self?.connect(advertisementData: nil)
-        }
-        pendingReconnect = reconnect
-        managerQueue.asyncAfter(deadline: .now() + seconds, execute: reconnect)
+        peripheral.delegate = self
+        centralManager.connect(peripheral, options: [CBConnectPeripheralOptionStartDelayKey: NSNumber(value: Int(seconds))])
+        state = .DelayedReconnect
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
@@ -1056,6 +1048,12 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
         dispatchToDelegate { manager in
             manager.delegate?.libreDeviceConnectionKeepsFailing(failures: failures)
         }
+    }
+
+    /// Whether a connection iOS restored must be made again: a Gen 2 sensor keeps streaming in the session of
+    /// the app's previous run, whose keys are gone, and answers no new handshake until it is disconnected
+    static func lostGen2Session(renewsPlugin: Bool, isLibre2Direct: Bool, isConnected: Bool, securityGeneration: Int?) -> Bool {
+        renewsPlugin && isLibre2Direct && isConnected && securityGeneration == 2
     }
 
     static func describe(_ state: CBManagerState) -> String {
