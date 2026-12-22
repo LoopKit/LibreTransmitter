@@ -50,6 +50,7 @@ struct SettingsView: View {
     @State private var notificationStatus: NotificationPermissionStatus?
 
     @State private var showingDestructQuestion = false
+    @State private var showingReconnectQuestion = false
     // @State private var showingExporter = false
     // @Environment(\.presentationMode) var presentationMode
 
@@ -408,9 +409,18 @@ struct SettingsView: View {
                     footer: Text(LocalizedString("Reconnect Now stops the Bluetooth connection and starts it again. Settings close while it reconnects. Try this if readings have stopped.", comment: "Footer under the Reconnect Now button in settings"))) {
                 deviceDetails
                 Button {
-                    notifyReconnect.notify()
+                    showingReconnectQuestion = true
                 } label: {
                     Label(LocalizedString("Reconnect Now", comment: "Button title in settings to restart the Bluetooth connection to the sensor or transmitter"), systemImage: "arrow.triangle.2.circlepath")
+                }
+                .confirmationDialog(LocalizedString("Reconnect now?", comment: "Title of the confirmation before restarting the Bluetooth connection"),
+                                    isPresented: $showingReconnectQuestion, titleVisibility: .visible) {
+                    Button(LocalizedString("Reconnect Now", comment: "Button title in settings to restart the Bluetooth connection to the sensor or transmitter")) {
+                        notifyReconnect.notify()
+                    }
+                    Button(LocalizedString("Cancel", comment: "Cancel button"), role: .cancel) {}
+                } message: {
+                    Text(LocalizedString("Readings pause until the connection is back, usually within a few minutes.", comment: "Message of the confirmation before restarting the Bluetooth connection"))
                 }
             }
         } else {

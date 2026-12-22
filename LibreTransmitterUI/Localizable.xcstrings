@@ -9705,6 +9705,14 @@
       "comment" : "Settings row that opens the list of readings given to Loop in the last hours",
       "extractionState" : "manual"
     },
+    "Readings pause until the connection is back, usually within a few minutes." : {
+      "comment" : "Message of the confirmation before restarting the Bluetooth connection",
+      "extractionState" : "manual"
+    },
+    "Reconnect now?" : {
+      "comment" : "Title of the confirmation before restarting the Bluetooth connection",
+      "extractionState" : "manual"
+    },
     "Reconnect Now" : {
       "comment" : "Button title in settings to restart the Bluetooth connection to the sensor or transmitter",
       "extractionState" : "manual"
