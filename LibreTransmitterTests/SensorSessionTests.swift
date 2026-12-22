@@ -112,6 +112,8 @@ class SensorSessionTests: XCTestCase {
 
     /// Waits for everything the manager has told its delegate so far
     func delivered(_ manager: LibreTransmitterManagerV3) async {
+        // Status updates run on the main queue before they reach the delegate
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
         await manager.delegate.notify { _ in }.value
     }
 

@@ -246,7 +246,7 @@ extension LibreTransmitterManagerV3 {
                           maxWearMinutes: sensor.maxAge)
         let serial = Self.serialNumber(of: sensor)
         updateManagerState { $0.sensorSerial = serial }
-        updateSensorStatus()
+        DispatchQueue.main.async { self.updateSensorStatus() }
     }
 
     /// The serial number of a sensor paired for Libre 2 direct. It starts with the product family,
