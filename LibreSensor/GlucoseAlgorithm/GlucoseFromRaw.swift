@@ -415,8 +415,8 @@ enum GlucoseAlgorithm {
     /// a value at or below 0 is still dropped and one up to 21 mg/dL is still LO, as with the offset
     /// off. The reader's gap in the first 12 hours is not copied: LO is kept as the cautious choice.
     ///
-    /// Raising readings on a new sensor, most of all lows, is the risky direction for dosing, and
-    /// nothing shows the raised value is more accurate. Off by default (`Features.officialAgeOffsetEnabled`).
+    /// It raises readings on a new sensor, lows most of all. On unless the user turns it off
+    /// (`Features.officialAgeOffsetEnabled`).
     enum OfficialAgeOffset {
         static let earlyAmplitude = 97.0
         static let earlyDecayHours = 7.11

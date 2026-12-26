@@ -17,16 +17,42 @@ struct LibreLifecycleProgress: DeviceLifecycleProgress {
     var progressState: LoopKit.DeviceLifecycleProgressState
 }
 
+struct LibreDeviceStatusHighlight: DeviceStatusHighlight, Equatable {
+    var localizedMessage: String
+
+    var imageName: String
+
+    var state: DeviceStatusHighlightState
+}
+
+struct LibreDeviceStatusBadge: DeviceStatusBadge {
+    var image: UIImage?
+
+    var state: DeviceStatusBadgeState
+}
+
 extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
 
     public var cgmStatusBadge: DeviceStatusBadge? {
-        nil
+        switch sensorHUDBadge {
+        case .critical:
+            return LibreDeviceStatusBadge(image: UIImage(systemName: "exclamationmark.triangle.fill"), state: SensorHUDBadge.critical.state)
+        case .expiringSoon:
+            return LibreDeviceStatusBadge(image: UIImage(systemName: "clock"), state: SensorHUDBadge.expiringSoon.state)
+        case nil:
+            return nil
+        }
+    }
+
+    public func glucoseRangeCategory(for glucose: GlucoseSampleValue) -> GlucoseRangeCategory? {
+        ConcreteGlucoseDisplayable.rangeCategory(for: glucose)
     }
 
     public static func setupViewController(bluetoothProvider: BluetoothProvider, displayGlucosePreference: DisplayGlucosePreference, colorPalette: LoopUIColorPalette, allowDebugFeatures: Bool, prefersToSkipUserInteraction: Bool) -> SetupUIResult<CGMManagerViewController, CGMManagerUI>
     {
         let cgmManager = self.init()
-        let vc = LibreTransmitterSetupViewController(displayGlucosePreference: displayGlucosePreference, cgmManager: cgmManager)
+        let vc = LibreTransmitterSetupViewController(displayGlucosePreference: displayGlucosePreference, cgmManager: cgmManager,
+                                                     bluetoothStatus: LoopBluetoothStatus.onMainQueue(provider: bluetoothProvider))
 
         return .userInteractionRequired(vc)
     }
@@ -49,18 +75,31 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
             notifyReset: wantToResetCGMManagerNotifier,
             notifyReconnect:wantToRestablishConnectionNotifier,
             pairingService: self.pairingService,
-            bluetoothSearcher: self.bluetoothSearcher
+            bluetoothSearcher: self.bluetoothSearcher,
+            sensorHUDStatus: { [weak self] in self?.sensorHUDStatus },
+            sensorLifecycleProgress: { [weak self] in self?.sensorLifecycleProgress },
+            isDeviceSelected: { [weak self] in self?.isDeviceSelected ?? false },
+            previousSensor: { [weak self] in self?.previousSensor },
+            latestReadingDate: { [weak self] in self?.latestReadingDate },
+            communicationLog: self.communicationLog,
+            communicationLogIdentifiers: { [weak self] in self?.communicationLogIdentifiers ?? [] },
+            recentReadings: self.recentReadings
         )
 
         let hostedView = DismissibleHostingController(
             content: settingsView
                 .navigationTitle(self.localizedTitle)
-                .environmentObject(displayGlucosePreference),
+                // Inline, as the long title would be cut off as a large title
+                .navigationBarTitleDisplayMode(.inline)
+                .environmentObject(displayGlucosePreference)
+                .environment(\.guidanceColors, colorPalette.guidanceColors)
+                .environment(\.glucoseTintColor, colorPalette.glucoseTintColor)
+                .environment(\.loopBluetoothStatus, LoopBluetoothStatus.onMainQueue(provider: bluetoothProvider)),
             isModalInPresentation: false
         )
 
         let nav = CGMManagerSettingsNavigationViewController(rootViewController: hostedView)
-        nav.navigationItem.largeTitleDisplayMode = .always
+        hostedView.navigationItem.largeTitleDisplayMode = .never
         nav.navigationBar.prefersLargeTitles = true
         
         wantToResetCGMManagerNotifier.listenOnce { [weak self] in
@@ -71,6 +110,8 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
         
         wantToRestablishConnectionNotifier.listenOnce { [weak self, weak nav] in
             self?.logger.debug("CGM wants to RestablishConnection")
+            // Pairing has already disconnected; Reconnect Now in settings has not
+            self?.disconnect()
             self?.establishProxy()
             nav?.notifyComplete()
         }
@@ -96,36 +137,53 @@ extension LibreTransmitterManagerV3: @retroactive CGMManagerUI {
     }
 
     public var cgmStatusHighlight: DeviceStatusHighlight? {
-        nil
+        switch sensorHUDStatus {
+        case .failed:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Replace\nSensor", comment: "Libre status highlight text for a failed sensor"),
+                imageName: "exclamationmark.circle.fill",
+                state: .critical)
+        case .expired:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nExpired", comment: "Libre status highlight text for sensor expired"),
+                imageName: "clock",
+                state: .critical)
+        case .notDetected:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nNot Detected", comment: "Libre status highlight text for a sensor the transmitter does not find"),
+                imageName: "exclamationmark.circle.fill",
+                state: .critical)
+        case .notStarted:
+            // Gives no readings until it is activated, so not a normal state.
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nNot Started", comment: "Libre status highlight text for a sensor that has not been activated yet"),
+                imageName: "exclamationmark.circle.fill",
+                state: .warning)
+        case .warmup:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Sensor\nWarmup", comment: "Libre status highlight text for sensor warmup"),
+                imageName: "clock",
+                state: .normalCGM)
+        case .signalLoss:
+            return LibreDeviceStatusHighlight(
+                localizedMessage: LocalizedString("Signal\nLoss", comment: "Libre status highlight text for signal loss"),
+                imageName: "exclamationmark.circle.fill",
+                state: .warning)
+        case nil:
+            return nil
+        }
     }
 
     public var cgmLifecycleProgress: DeviceLifecycleProgress? {
-        if self.sensorInfoObservable.activatedAt == nil {
-            // This is the initial state before the plugin
-            // has connected to the sensor and retrieved its cgmLifecycleProgress
-            // We could show 0 here, but UX-wise it's probably wiser to not do so
-            return nil
+        sensorLifecycleProgress.map {
+            LibreLifecycleProgress(percentComplete: $0.percentComplete, progressState: $0.progressState)
         }
-        
-        let minutesLeft = Double(self.sensorInfoObservable.sensorMinutesLeft)
-        
-        // This matches the manufacturere's app where it displays a notification when sensor has less than 3 days left
-        if TimeInterval(minutes: minutesLeft) < TimeInterval(hours: 24*3) {
-            let progress = self.sensorInfoObservable.calculateProgress()
-            if TimeInterval(minutes: minutesLeft) < TimeInterval(hours: 24) {
-                return LibreLifecycleProgress(percentComplete: progress, progressState: .warning)
-            }
-            return LibreLifecycleProgress(percentComplete: progress, progressState: .normalCGM)
-        }
-        
-        return nil
-        
     }
 }
 
 extension LibreTransmitterManagerV3: @retroactive DeviceManagerUI {
     public static var onboardingImage: UIImage? {
-        nil
+        pickerImage
     }
 
     public static var pickerImage: UIImage? {

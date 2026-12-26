@@ -14,7 +14,76 @@ import os.log
 
 fileprivate var logger = Logger(forType: "Libre2DirectSetup")
 
+/// Loop's Bluetooth state for the pairing screen, which has no Bluetooth manager of its own before pairing
+@MainActor
+final class LoopBluetoothStatus: ObservableObject, BluetoothObserver {
+    @Published private(set) var warning: SettingsView.ConnectionWarning?
+    private weak var provider: BluetoothProvider?
+
+    init(provider: BluetoothProvider) {
+        self.provider = provider
+        bluetoothDidUpdateState(provider.bluetoothState)
+        provider.addBluetoothObserver(self, queue: .main)
+    }
+
+    /// Loop creates its plugins' setup and settings screens on the main queue
+    nonisolated static func onMainQueue(provider: BluetoothProvider) -> LoopBluetoothStatus {
+        MainActor.assumeIsolated {
+            LoopBluetoothStatus(provider: provider)
+        }
+    }
+
+    func bluetoothDidUpdateState(_ state: BluetoothState) {
+        let authorization = provider?.bluetoothAuthorization ?? .authorized
+        warning = SettingsView.setupBluetoothWarning(state: state, authorization: authorization)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var loopBluetoothStatus: LoopBluetoothStatus? = nil
+}
+
+/// Bluetooth off or not allowed, which keeps the sensor from connecting after the scan
+private struct SetupBluetoothWarning: View {
+    @ObservedObject var status: LoopBluetoothStatus
+    @Environment(\.guidanceColors) private var guidanceColors
+
+    var body: some View {
+        if let warning = status.warning {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.title3)
+                        .foregroundStyle(guidanceColors.warning)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(warning.title)
+                            .font(.headline)
+                        Text(warning.message)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                if warning.opensAppSettings {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: {
+                        Label(LocalizedString("Open Settings", comment: "Button title to open the app's page in the iOS Settings app, where Bluetooth can be allowed"), systemImage: "gear")
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
 struct Libre2DirectSetup: View {
+
+    @Environment(\.loopBluetoothStatus) private var bluetoothStatus
 
     @State private var presentableStatus: StatusMessage?
     @State private var showPairingInfo = false
@@ -117,6 +186,9 @@ struct Libre2DirectSetup: View {
                 #if targetEnvironment(simulator)
                 SimulatorPairingNotice(pairingService: pairingService)
                 #endif
+                if let bluetoothStatus {
+                    SetupBluetoothWarning(status: bluetoothStatus)
+                }
                 HStack {
                     InstructionList(instructions: [
                         LocalizedString("Your sensor must be activated and fully warmed up.", comment: "Label text for step 1 of libre2 setup"),

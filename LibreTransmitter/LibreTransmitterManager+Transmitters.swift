@@ -58,7 +58,7 @@ extension LibreTransmitterManagerV3 {
             return
         }
 
-        NotificationHelper.sendSensorExpireAlertIfNeeded(sensorData: sensorData)
+        recordSensorState(sensorData.state)
 
         guard sensorData.state == .ready || sensorData.state == .starting else {
             logger.debug("got sensordata with valid crcs, but sensor is either expired or failed")
@@ -72,7 +72,8 @@ extension LibreTransmitterManagerV3 {
         // self.lastValidSensorData = sensorData
 
         
-        verifySensorChange(for: sensorData.uuid, activatedAt: Date() - TimeInterval(minutes: Double(sensorData.minutesSinceStart)))
+        verifySensorChange(for: sensorData.uuid, activatedAt: Date() - TimeInterval(minutes: Double(sensorData.minutesSinceStart)),
+                           maxWearMinutes: sensorData.maxMinutesWearTime)
         
         
 
@@ -144,6 +145,7 @@ extension LibreTransmitterManagerV3 {
             } else {
                 result = newGlucoses.isEmpty ? .noData : .newData(newGlucoses)
             }
+            self.recordDelivered(result, glucose: glucose + (glucoseArrayWithPrediction?.historical ?? []))
             self.delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: result)
             }
@@ -224,13 +226,30 @@ extension LibreTransmitterManagerV3 {
             self.transmitterInfoObservable.connectionState = self.proxy?.connectionStateString ?? "n/a"
             self.transmitterInfoObservable.transmitterType = self.proxy?.shortTransmitterName ?? "Unknown"
         }
-        logDeviceCommunication("Sensor/Transmitter Device change state to: \(state.rawValue))", type: .connection)
+        logDeviceCommunication("Sensor/Transmitter Device change state to: \(state.rawValue)", type: .connection)
         
         
         if case .Connected = state {
             lastConnected = Date()
         }
-        
+
+        var searchingChanged = false
+        isScanning.mutate { scanning in
+            searchingChanged = scanning != (state == .Scanning)
+            scanning = state == .Scanning
+        }
+        // Bluetooth turned off or not allowed changes the status note
+        let bluetoothUnavailable: (BluetoothmanagerState?) -> Bool = { $0 == .powerOff || $0 == .unauthorized }
+        var bluetoothChanged = false
+        deviceState.mutate { old in
+            bluetoothChanged = old != state && (bluetoothUnavailable(old) || bluetoothUnavailable(state))
+            old = state
+        }
+        if searchingChanged || bluetoothChanged {
+            DispatchQueue.main.async { self.updateSensorStatus() }
+        }
+        reportHeartbeatChangeIfNeeded()
+
         return
     }
     
@@ -254,9 +273,12 @@ extension LibreTransmitterManagerV3 {
             //we can't be sure of the activation datetime for the new sensor here
             logger.debug("New libresensor detected")
             NotificationHelper.sendSensorChangeNotificationIfNeeded()
+            clearSensorTimes()
+            recordSensorState(nil)
         case .noSensor:
             logger.debug("No libresensor detected")
             NotificationHelper.sendSensorNotDetectedNotificationIfNeeded(noSensor: true)
+            recordSensorNotDetected()
         default:
             // we don't care about the rest!
             break

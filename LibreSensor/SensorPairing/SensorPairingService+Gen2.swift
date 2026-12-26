@@ -121,9 +121,8 @@ extension Libre2Gen2PairingResult {
 extension SensorPairingService {
 
     func pairGen2(session: NFCTagReaderSession, tag: NFCISO15693Tag, sensorUID: Data, patchInfo: Data) {
-        let logger = Logger(forType: Self.self)
-
         guard sensorUID.count == Libre2Gen2.uidLength, patchInfo.count == 6 || patchInfo.count == 8 else {
+            pairingLog("generation 2: UID of \(sensorUID.count) bytes or patch info of \(patchInfo.count) bytes", type: .error)
             session.invalidate(errorMessage: PairingError.noSensorData.localizedDescription)
             sendError(PairingError.noSensorData)
             return
@@ -143,10 +142,11 @@ extension SensorPairingService {
                         }
                     }
                 }
+                self.pairingLog("generation 2 sensor \(sensorUID.hexEncodedString()) paired, root slot \(result.rootSlot), MAC address \(result.macAddress)")
                 self.sendUpdate(result.pairingInfo(sensorUID: sensorUID, patchInfo: patchInfo))
                 session.invalidate()
             } catch {
-                logger.error("gen2: pairing failed: \(error.localizedDescription)")
+                self.pairingLog("generation 2 pairing failed: \(error.localizedDescription)", type: .error)
                 // Only an unknown root slot means the sensor can't be supported; anything
                 // else (a dropped NFC exchange, an unexpected reply) is worth a new scan
                 let pairingError = error as? PairingError ?? .readInterrupted

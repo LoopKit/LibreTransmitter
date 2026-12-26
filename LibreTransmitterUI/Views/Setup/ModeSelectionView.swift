@@ -22,13 +22,13 @@ struct ModeSelectionView: View {
         Section(header: Text(LocalizedString("Connection options", comment: "Text describing options for connecting to sensor or transmitter"))) {
 
             NavigationLink(destination: Libre2DirectSetup(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: pairingService)) {
-                SettingsItem(title: LocalizedString("Libre 2 Direct", comment: "Libre 2 connection option"))
+                Text(LocalizedString("Libre 2 Direct", comment: "Libre 2 connection option"))
                     .actionButtonStyle(.primary)
                     .padding([.top, .bottom], 8)
             }
 
             NavigationLink(destination: BluetoothSelection(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, searcher: bluetoothSearcher)) {
-                SettingsItem(title: LocalizedString("Bluetooth Transmitters", comment: "Bluetooth Transmitter connection option"))
+                Text(LocalizedString("Bluetooth Transmitters", comment: "Bluetooth Transmitter connection option"))
                     .actionButtonStyle(.primary)
                     .padding([.top, .bottom], 8)
             }

@@ -14,7 +14,6 @@ extension UserDefaults {
         case mmAlertInvalidSensorDetected = "com.loopkit.libreInvalidSensorDetected"
         case mmAlertNewSensorDetected = "com.loopkit.libreNewSensorDetected"
         case mmAlertNoSensorDetected = "com.loopkit.libreNoSensorDetected"
-        case mmAlertSensorSoonExpire = "com.loopkit.libreAlertSensorSoonExpire"
         case mmDangerMode = "com.loopkit.libreDangerModeActivated"
     }
    
@@ -57,15 +56,6 @@ extension UserDefaults {
         }
         set {
             set(newValue, forKey: Key.mmAlertNoSensorDetected.rawValue)
-        }
-    }
-
-    var mmAlertWillSoonExpire: Bool {
-        get {
-            optionalBool(forKey: Key.mmAlertSensorSoonExpire.rawValue) ?? true
-        }
-        set {
-            set(newValue, forKey: Key.mmAlertSensorSoonExpire.rawValue)
         }
     }
 

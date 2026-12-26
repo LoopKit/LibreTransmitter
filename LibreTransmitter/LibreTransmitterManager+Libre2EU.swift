@@ -53,6 +53,10 @@ extension LibreTransmitterManagerV3 {
         return picked
     }
 
+    public func libreDeviceGen2KeysDownloadFailed() {
+        NotificationHelper.libre2DirectProblemSeen(.gen2KeysUnavailable)
+    }
+
     public func libreSensorDidUpdate(with error: LibreError) {
 
         self.logDeviceCommunication("Sensor error \(error)", type: .error)
@@ -67,6 +71,8 @@ extension LibreTransmitterManagerV3 {
     
     public func libreSensorDidUpdate(with bleData: Libre2.LibreBLEResponse, and Device: LibreTransmitterMetadata) {
         self.logger.debug("got sensordata: \(String(describing: bleData))")
+        connectionProblemIsOver()
+        reportHeartbeatChangeIfNeeded()
         let typeDesc = Device.sensorType().debugDescription
 
         let now = Date()
@@ -87,9 +93,7 @@ extension LibreTransmitterManagerV3 {
               let calibrationData,
               let sensor = UserDefaults.standard.preSelectedSensor else {
             logger.error("calibrationdata, sensor uid or mapping missing, could not continue")
-            
-            
-            
+            NotificationHelper.libre2DirectProblemSeen(.sensorNeedsScan)
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.noCalibrationData))
             }
@@ -101,22 +105,21 @@ extension LibreTransmitterManagerV3 {
         guard mapping.reverseFooterCRC == calibrationData.isValidForFooterWithReverseCRCs &&
                 mapping.uuid == sensor.uuid else {
             logger.error("Calibrationdata was not correct for these bluetooth packets. This is a fatal error, we cannot calibrate without re-pairing")
+            NotificationHelper.libre2DirectProblemSeen(.sensorNeedsScan)
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.noCalibrationData))
             }
             return
         }
-
-        if sensor.maxAge > 0 {
-            let minutesLeft = Double(sensor.maxAge - bleData.age)
-            NotificationHelper.sendSensorExpireAlertIfNeeded(minutesLeft: minutesLeft)
-
-        }
+        // The packet was read and this sensor's calibration fits it, so neither problem is there any more
+        NotificationHelper.libre2DirectProblemIsOver(.sensorNeedsScan)
+        NotificationHelper.libre2DirectProblemIsOver(.gen2KeysUnavailable)
 
         // Past its wear limit the sensor's readings are no longer reported, as the official reader
         // stops then too. The FRAM/transmitter path stops on the sensor's own state byte instead.
         guard !Self.isPastWearLimit(age: bleData.age, maxAge: sensor.maxAge) else {
             logger.debug("sensor age \(bleData.age) is past its wear limit \(sensor.maxAge), not reporting readings")
+            recordSensorPastWearLimit(sensor, age: bleData.age, now: now)
             delegate.notify { delegate in
                 await delegate?.cgmManager(self, hasNew: .error(LibreError.expiredSensor))
             }
@@ -124,7 +127,8 @@ extension LibreTransmitterManagerV3 {
         }
 
 
-        verifySensorChange(for: sensor.uuid, activatedAt: Date() - TimeInterval(minutes: Double(bleData.age)))
+        verifySensorChange(for: sensor.uuid, activatedAt: Date() - TimeInterval(minutes: Double(bleData.age)),
+                           maxWearMinutes: sensor.maxAge)
            
         
 
@@ -169,6 +173,7 @@ extension LibreTransmitterManagerV3 {
                 DispatchQueue.main.async {
                     self.glucoseInfoObservable.glucose = newest.quantity
                     self.glucoseInfoObservable.date = newest.timestamp
+                    self.glucoseInfoObservable.condition = newest.condition
                 }
             }
             logDeviceCommunication("No reading to report to Loop: \(glucose.count) computed, \(valid.count) valid, "
@@ -180,11 +185,17 @@ extension LibreTransmitterManagerV3 {
             // The newest reading carries the trend; backfilled readings before it don't
             if let latestBackfill, let newestSample = newGlucose.max(by: { $0.date < $1.date }) {
                 self.glucoseDisplay = ConcreteGlucoseDisplayable(
+                    glucoseRangeCategory: ConcreteGlucoseDisplayable.rangeCategory(for: latestBackfill.condition),
                     isStateValid: latestBackfill.isStateValid,
                     trendType: newestSample.trend,
                     isLocal: true,
                     trendRate: newestSample.trendRate
                 )
+                let (trend, trendRate) = (newestSample.trend, newestSample.trendRate)
+                DispatchQueue.main.async {
+                    self.glucoseInfoObservable.trend = trend
+                    self.glucoseInfoObservable.trendRate = trendRate
+                }
             }
             self.latestPrediction =  self.createBloodSugarPrediction(bleData.trend, calibration: calibrationData,
                                                                 sensorStart: Date() - TimeInterval(minutes: Double(bleData.age)))
@@ -204,6 +215,7 @@ extension LibreTransmitterManagerV3 {
         } else {
             result = newGlucose.isEmpty ? .noData : .newData(newGlucose)
         }
+        recordDelivered(result, glucose: glucose)
         delegate.notify { delegate in
             await delegate?.cgmManager(self, hasNew: result)
         }
@@ -223,6 +235,25 @@ extension LibreTransmitterManagerV3 {
             return true
         }
         return hasDeliveredReading
+    }
+
+    /// Stores a sensor `age` minutes old that is past its wear limit as the current sensor with its
+    /// dates, so the HUD shows it expired and its end is recorded although none of its readings are used
+    func recordSensorPastWearLimit(_ sensor: Sensor, age: Int, now: Date) {
+        let activatedAt = now - TimeInterval(minutes: Double(age))
+        verifySensorChange(for: sensor.uuid, activatedAt: activatedAt, maxWearMinutes: sensor.maxAge)
+        updateSensorTimes(activatedAt: activatedAt, expiresAt: activatedAt + TimeInterval(minutes: Double(sensor.maxAge)),
+                          maxWearMinutes: sensor.maxAge)
+        let serial = Self.serialNumber(of: sensor)
+        updateManagerState { $0.sensorSerial = serial }
+        DispatchQueue.main.async { self.updateSensorStatus() }
+    }
+
+    /// The serial number of a sensor paired for Libre 2 direct. It starts with the product family,
+    /// patchInfo[2]'s high nibble.
+    static func serialNumber(of sensor: Sensor) -> String? {
+        let family = sensor.patchInfo.count > 2 ? SensorFamily(rawValue: Int(sensor.patchInfo[2] >> 4)) ?? .libre2 : .libre2
+        return SensorSerialNumber(withUID: sensor.uuid, sensorFamily: family)?.serialNumber
     }
 
     /// Whether a BLE update at `now` is allowed after one at `lastUpdate`.

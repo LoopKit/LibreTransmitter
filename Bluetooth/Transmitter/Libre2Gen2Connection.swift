@@ -61,6 +61,15 @@ final class Libre2Gen2Connection {
             case .streaming: return [20, 18, 8]
             }
         }
+
+        var logName: String {
+            switch self {
+            case .awaitingNotify: return "enabling notifications"
+            case .awaitingChallenge: return "waiting for the challenge"
+            case .awaitingSessionInfo: return "waiting for session info"
+            case .streaming: return "streaming"
+            }
+        }
     }
     private var phase: Phase = .awaitingNotify
 
@@ -81,10 +90,10 @@ final class Libre2Gen2Connection {
         self.sensor = sensor
         self.handler = Libre2Gen2DirectHandler(sensor: sensor, keyStore: Libre2Gen2RootKeyStore())
         if handler == nil {
-            logger.debug("gen2 sensor paired but handler unavailable (missing NFC credentials or keys)")
+            logger.deviceLog("gen2: cannot read this sensor yet, its NFC credentials or the root keys are missing", type: .error, to: delegate)
             // A sensor paired before the keys were cached has no keys yet: fetch them for the next connection.
             if sensor.isGen2Ready {
-                Task { try? await Libre2Gen2RootKeys.ensureInstalled() }
+                downloadRootKeys()
             }
         }
     }
@@ -95,7 +104,19 @@ final class Libre2Gen2Connection {
         reportedMissingKeys = true
         delegate?.libreDeviceLogMessage(payload: "gen2: the root keys are not available, so this sensor cannot be read until they are downloaded", type: .error)
         delegate?.libreSensorDidUpdate(with: .gen2KeysUnavailable)
-        Task { try? await Libre2Gen2RootKeys.ensureInstalled() }
+        downloadRootKeys()
+    }
+
+    private func downloadRootKeys() {
+        Task { [logger = self.logger, weak delegate = self.delegate] in
+            do {
+                try await Libre2Gen2RootKeys.ensureInstalled()
+                logger.deviceLog("gen2: root keys are installed", type: .connection, to: delegate)
+            } catch {
+                logger.deviceLog("gen2: could not download the root keys: \(error.localizedDescription)", type: .error, to: delegate)
+                delegate?.libreDeviceGen2KeysDownloadFailed()
+            }
+        }
     }
 
     func currentHandler() -> Libre2Gen2DirectHandler? {
@@ -127,8 +148,7 @@ final class Libre2Gen2Connection {
         // as an authentication failure, not a dropout: the sensor did not
         // accept our command, e.g. a wrong root slot or streamingAuthData
         if case .awaitingSessionInfo = phase {
-            logger.error("gen2: authentication failed, the previous connection was lost while waiting for session info")
-            delegate?.libreDeviceLogMessage(payload: "gen2 authentication failed: connection lost while waiting for session info (wrong root slot or streamingAuthData?)", type: .receive)
+            logger.deviceLog("gen2 authentication failed: connection lost while waiting for session info (wrong root slot or streamingAuthData?)", type: .error, to: delegate)
         }
 
         // A new connection always starts a new session: drop the previous
@@ -140,7 +160,7 @@ final class Libre2Gen2Connection {
         reportedMissingKeys = false
         reset()
         handler?.reset()
-        logger.debug("gen2: enabling notify on write characteristic")
+        logger.deviceLog("gen2: starting the handshake, enabling notifications on \(characteristic.uuid.uuidString)", type: .connection, to: delegate)
         peripheral.setNotifyValue(true, for: characteristic)
     }
 
@@ -174,7 +194,7 @@ final class Libre2Gen2Connection {
 
         let lengths = phase.fragmentLengths
         guard lengths.contains(value.count) else {
-            logger.debug("gen2: ignoring \(value.count)-byte notification in phase \(String(describing: self.phase))")
+            logger.deviceLog("gen2: ignored a \(value.count)-byte notification while \(phase.logName)", type: .receive, to: delegate)
             return nil
         }
         fragments[value.count] = value
@@ -195,9 +215,10 @@ final class Libre2Gen2Connection {
         switch handler.ingest(message) {
         case .write(let bytes):
             guard let writeCharacteristic else {
-                logger.debug("gen2: no write characteristic to send command")
+                logger.deviceLog("gen2: cannot answer the challenge, no write characteristic", type: .error, to: delegate)
                 return nil
             }
+            logger.deviceLog("gen2: answering the challenge", type: .connection, to: delegate)
             // Challenge answered; the sensor now replies with session info on
             // F001 as a 7-byte then an 18-byte notification.
             phase = .awaitingSessionInfo
@@ -214,14 +235,15 @@ final class Libre2Gen2Connection {
             if case .awaitingSessionInfo = phase, handler.isOpen {
                 phase = .streaming
                 guard let notifyCharacteristic else {
-                    logger.error("gen2: session open but no notify characteristic to enable")
+                    logger.deviceLog("gen2: session open, but there is no notify characteristic to enable", type: .error, to: delegate)
                     return nil
                 }
-                logger.debug("gen2: session open, enabling notify on notify characteristic")
+                logger.deviceLog("gen2: session open, enabling notifications on \(notifyCharacteristic.uuid.uuidString)", type: .connection, to: delegate)
                 peripheral.setNotifyValue(true, for: notifyCharacteristic)
             }
 
-        case .failure:
+        case .failure(let error):
+            logger.deviceLog("gen2: \(error.localizedDescription) while \(phase.logName)", type: .error, to: delegate)
             delegate?.libreSensorDidUpdate(with: .checksumValidationError)
             reset()
         }

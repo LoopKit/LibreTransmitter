@@ -53,14 +53,18 @@ extension UserDefaults {
         }
     }
 
-    /// Before the mode existed there was only glucose smoothing, on by default; whoever had
-    /// it on or off keeps it that way
+    /// Temperature smoothing unless the user chose otherwise. Before the mode existed there was only
+    /// glucose smoothing, on by default: whoever explicitly turned it on or off keeps that.
     var glucoseSmoothingMode: GlucoseSmoothingMode {
         get {
             if let mode = string(forKey: Key.glucoseSmoothingMode.rawValue).flatMap(GlucoseSmoothingMode.init(rawValue:)) {
                 return mode
             }
-            return optionalBool(forKey: Key.glucoseSmoothingEnabled.rawValue) == false ? .off : .glucose
+            switch optionalBool(forKey: Key.glucoseSmoothingEnabled.rawValue) {
+            case false?: return .off
+            case true?: return .glucose
+            case nil: return .temperature
+            }
         }
         set {
             set(newValue.rawValue, forKey: Key.glucoseSmoothingMode.rawValue)

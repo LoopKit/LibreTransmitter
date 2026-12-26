@@ -106,7 +106,6 @@ public struct NumericTextField: View {
         .textFieldStyle(RoundedBorderTextFieldStyle())
         .disableAutocorrection(true)
         .keyboardType(.decimalPad)
-        .border(Color(UIColor.separator))
         .disabled(isReadOnly)
 
     }
@@ -129,7 +128,7 @@ public struct NumericTextField: View {
     public var body: some View {
         HStack {
             if showDescription {
-                Text("\(description)")
+                Text(label ?? description)
             }
             textFieldWithError
         }
@@ -137,8 +136,9 @@ public struct NumericTextField: View {
 
     }
 
-    init(description: String, showDescription: Bool, numericValue: Binding<Double>, isReadOnly: Bool=false, formErrorState: FormErrorState?=nil ) {
+    init(description: String, label: String? = nil, showDescription: Bool, numericValue: Binding<Double>, isReadOnly: Bool=false, formErrorState: FormErrorState?=nil ) {
         self.description = description
+        self.label = label
         self._numericValue = numericValue
         self.requiresIntegerValue = false
         self.isReadOnly = isReadOnly
@@ -148,8 +148,9 @@ public struct NumericTextField: View {
         }
     }
 
-    init(description: String, showDescription: Bool, numericValue wrapper: Binding<Int>, isReadOnly: Bool=false, formErrorState: FormErrorState?=nil ) {
+    init(description: String, label: String? = nil, showDescription: Bool, numericValue wrapper: Binding<Int>, isReadOnly: Bool=false, formErrorState: FormErrorState?=nil ) {
         self.description = description
+        self.label = label
         self.requiresIntegerValue = true
         self.isReadOnly = isReadOnly
         self.showDescription = showDescription
@@ -165,7 +166,10 @@ public struct NumericTextField: View {
 
     }
 
+    /// Also the field's key in the form's error state
     var description: String
+    /// Shown instead of the description when set
+    var label: String?
     var showDescription: Bool
     var isReadOnly: Bool = false
 
