@@ -209,6 +209,14 @@ public class SensorPairingService: NSObject, NFCTagReaderSessionDelegate, Sensor
                                         do {
                                             let decryptedBytes = try Libre2.decryptFRAM(type: sensorType, id: [UInt8](sensorUID), info: patchInfo, data: [UInt8](fram))
 
+                                            // Calibration is derived from the decrypted FRAM, so reject the scan
+                                            // unless its header, body and footer CRCs are all valid.
+                                            guard SensorData(bytes: decryptedBytes)?.hasValidCRCs == true else {
+                                                session.invalidate(errorMessage: PairingError.decryptionError.localizedDescription)
+                                                self.sendError(PairingError.decryptionError)
+                                                return
+                                            }
+
                                             self.sendUpdate(SensorPairingInfo(uuid: sensorUID, patchInfo: patchInfo, fram: Data(decryptedBytes), streamingEnabled: streamingEnabled, macAddress: macAddress))
                                             session.invalidate()
                                             return
