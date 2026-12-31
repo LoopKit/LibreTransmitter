@@ -50,7 +50,8 @@ extension LibreTransmitterManagerV3 {
     }
 
     /// Libre 2 direct: connecting keeps failing, see `Libre2LinkHealth`. Alerted once until the next packet,
-    /// and not while the sensor has expired or failed.
+    /// and not while the sensor has expired or failed. In warmup there are no readings to miss, so it waits
+    /// until a little after it.
     public func libreDeviceConnectionKeepsFailing(failures: Int) {
         let status = sensorHUDStatus
         var isNew = false
@@ -58,7 +59,11 @@ extension LibreTransmitterManagerV3 {
             isNew = state.shouldIssueConnectionProblemAlert(status: status)
         }
         if isNew {
-            issueLifecycleAlert(.connectionProblem)
+            var delay: TimeInterval = 0
+            if status == .warmup, let activatedAt = managerState.value.activatedAt {
+                delay = max(0, activatedAt.addingTimeInterval(GlucoseAlgorithm.warmupInterval + .minutes(10)).timeIntervalSinceNow)
+            }
+            issueLifecycleAlert(.connectionProblem, delay: delay)
         }
     }
 
@@ -87,6 +92,11 @@ extension LibreTransmitterManagerV3 {
     public func delete() async {
         disconnect()
         UserDefaults.standard.currentSensor = nil
+        UserDefaults.standard.libre2DirectDevice = nil
+        if UserDefaults.standard.startedSensor != nil {
+            UserDefaults.standard.startedSensor = nil
+            NotificationHelper.cancelStartedSensorReadyReminder()
+        }
         await retractLifecycleAlerts(LibreLifecycleAlert.allCases).value
         communicationLog.clear()
         await cgmManagerDelegate?.cgmManagerWantsDeletion(self)

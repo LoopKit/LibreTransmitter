@@ -17,6 +17,17 @@ public class TransmitterInfo: ObservableObject, Equatable, Hashable {
     /// Empty when the sensor's region isn't known
     @Published public var sensorRegion = ""
 
+    public func reset() {
+        battery = ""
+        hardware = ""
+        firmware = ""
+        connectionState = ""
+        transmitterType = ""
+        transmitterMacAddress = ""
+        sensorType = ""
+        sensorRegion = ""
+    }
+
     public static func == (lhs: TransmitterInfo, rhs: TransmitterInfo) -> Bool {
          lhs.battery == rhs.battery && lhs.hardware == rhs.hardware &&
          lhs.firmware == rhs.firmware && lhs.connectionState == rhs.connectionState &&

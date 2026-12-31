@@ -57,6 +57,7 @@ public struct NotificationPermissionStatus: Equatable {
 public enum NotificationHelper {
 
     fileprivate enum Identifiers: String {
+        case libre2directFinishedSetup = "com.loopkit.libremiaomiao.libre2direct-notification"
         case noSensorDetected = "com.loopkit.libremiaomiao.nosensordetected-notification"
         case sensorChange = "com.loopkit.libremiaomiao.sensorchange-notification"
         case invalidSensor = "com.loopkit.libremiaomiao.invalidsensor-notification"
@@ -64,7 +65,6 @@ public enum NotificationHelper {
         case noBridgeSelected = "com.loopkit.libremiaomiao.noBridgeSelected-notification"
         case invalidChecksum = "com.loopkit.libremiaomiao.invalidChecksum-notification"
         case calibrationOngoing = "com.loopkit.libremiaomiao.calibration-notification"
-        case libre2directFinishedSetup = "com.loopkit.libremiaomiao.libre2direct-notification"
         case gen2KeysUnavailable = "com.loopkit.libremiaomiao.gen2keysunavailable-notification"
         case sensorNeedsScan = "com.loopkit.libremiaomiao.sensorneedsscan-notification"
     }
@@ -116,6 +116,7 @@ public extension NotificationHelper {
             addRequest(identifier: .libre2directFinishedSetup, content: content)
         }
     }
+
     
     static func sendSensorNotDetectedNotificationIfNeeded(noSensor: Bool) {
         guard UserDefaults.standard.mmAlertNoSensorDetected && noSensor else {
@@ -445,7 +446,9 @@ public extension NotificationHelper {
                 content.body = LocalizedString("Your phone needs to download keys once to read your sensor, and the download did not work. Connect to Wi-Fi or cellular data. Readings start once the keys are downloaded.", comment: "Notification body when the keys to read a Libre 2 Plus sensor could not be downloaded")
             case .sensorNeedsScan:
                 content.title = LocalizedString("Scan Your Sensor Again", comment: "Notification title when a Libre 2 sensor's readings cannot be used until it is scanned again")
-                content.body = LocalizedString("Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Change Sensor and scan your current sensor.", comment: "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again")
+                content.body = Features.allowsStartingSensors
+                    ? LocalizedString("Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Start or Change Sensor, choose “Start now, connect now” and scan your current sensor.", comment: "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again")
+                    : LocalizedString("Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Change Sensor and scan your current sensor.", comment: "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again")
             }
             content.sound = .default
             addRequest(identifier: problem.identifier, content: content, deleteOld: true)
@@ -458,5 +461,45 @@ public extension NotificationHelper {
         }
         logger.debug("\(#function) removing the \(problem.rawValue) notification")
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [problem.identifier.rawValue])
+    }
+
+    /// One identifier, as only one sensor at a time is started for later
+    private static let startedSensorReadyIdentifier = "com.loopkit.libre2.started-sensor-ready"
+
+    /// Schedules a local reminder when a sensor started for later finishes its warm-up.
+    static func scheduleStartedSensorReadyReminder(readyDate: Date) {
+        let identifier = startedSensorReadyIdentifier
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+
+        let delay = readyDate.timeIntervalSinceNow
+        guard delay > 0 else {
+            return
+        }
+
+        ensureCanSendNotification {
+            let content = UNMutableNotificationContent()
+            content.title = LocalizedString("New Sensor Ready", comment: "Notification title when a sensor started for later has finished warming up")
+            content.body = LocalizedString("Your new sensor has finished warming up. Open CGM settings, tap Start or Change Sensor, and scan it.", comment: "Notification body when a sensor started for later has finished warming up")
+            content.sound = .default
+            content.interruptionLevel = .timeSensitive
+
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, delay), repeats: false)
+            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+            center.add(request) { error in
+                if let error {
+                    logger.debug("\(#function) unable to schedule ready reminder: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    /// Removes the warm-up ready reminder for a started sensor (for example when it gets paired).
+    static func cancelStartedSensorReadyReminder() {
+        let identifier = startedSensorReadyIdentifier
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
     }
 }

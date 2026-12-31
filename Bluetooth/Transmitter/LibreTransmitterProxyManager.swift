@@ -736,8 +736,7 @@ public final class LibreTransmitterProxyManager: NSObject, CBCentralManagerDeleg
             // next time we search via bluetooth, let's identify the sensor with its bluetooth identifier
             UserDefaults.standard.preSelectedUid = nil
             UserDefaults.standard.preSelectedDevice = peripheral.identifier.uuidString
-
-
+            UserDefaults.standard.libre2DirectDevice = peripheral.identifier.uuidString
 
             logger.deviceLog("Found the paired sensor as \(peripheral.name ?? "a device") with identifier \(peripheral.identifier.uuidString)",
                              type: .connection, to: self)

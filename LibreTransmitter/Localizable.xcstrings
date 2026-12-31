@@ -1547,6 +1547,10 @@
       "comment" : "Notification title when a new sensor is detected",
       "extractionState" : "manual"
     },
+    "New Sensor Ready" : {
+      "comment" : "Notification title when a sensor started for later has finished warming up",
+      "extractionState" : "manual"
+    },
     "No Libre Transmitter Selected" : {
       "comment" : "Notification title when no transmitter is selected",
       "extractionState" : "manual"
@@ -2235,6 +2239,10 @@
         }
       }
     },
+    "Your new sensor has finished warming up. Open CGM settings, tap Start or Change Sensor, and scan it." : {
+      "comment" : "Notification body when a sensor started for later has finished warming up",
+      "extractionState" : "manual"
+    },
     "Your phone keeps failing to connect to your sensor. Keep your phone near the sensor, and close other apps that connect to it. If readings do not come back, tap Reconnect Now in the CGM settings." : {
       "comment" : "Alert body when connecting to a Libre 2 sensor keeps failing",
       "extractionState" : "manual"
@@ -2403,6 +2411,10 @@
       "extractionState" : "manual"
     },
     "Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Change Sensor and scan your current sensor." : {
+      "comment" : "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again",
+      "extractionState" : "manual"
+    },
+    "Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Start or Change Sensor, choose “Start now, connect now” and scan your current sensor." : {
       "comment" : "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again",
       "extractionState" : "manual"
     }
