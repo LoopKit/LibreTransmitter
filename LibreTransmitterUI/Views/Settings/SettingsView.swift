@@ -670,7 +670,7 @@ struct SettingsView: View {
             .environment(\.guidanceColors, guidanceColors)
             .environment(\.loopBluetoothStatus, bluetoothStatus)
         } else {
-            AuthView(completeNotifier: notifyComplete, notifyReset: notifyReset, notifyReconnect: notifyReconnect, pairingService: pairingService, bluetoothSearcher: bluetoothSearcher)
+            AuthView(completeNotifier: notifyComplete, notifyReset: notifyReset, notifyReconnect: notifyReconnect, pairingService: pairingService, bluetoothSearcher: bluetoothSearcher, onDirectPaired: finishSensorChange)
         }
     }
 

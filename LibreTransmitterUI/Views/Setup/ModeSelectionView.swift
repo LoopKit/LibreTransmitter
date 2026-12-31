@@ -10,6 +10,12 @@ import SwiftUI
 import LoopKitUI
 import LibreTransmitter
 
+private extension Text {
+    init(markdown: String) {
+        self.init((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+    }
+}
+
 struct ModeSelectionView: View {
 
     @ObservedObject public var cancelNotifier: GenericObservableObject
@@ -17,18 +23,20 @@ struct ModeSelectionView: View {
 
     var pairingService: SensorPairingProtocol
     var bluetoothSearcher: BluetoothSearcher
+    var onDirectPaired: (SensorPairingInfo) -> Void
+    var onDirectDone: () -> Void
 
     var modeSelectSection : some View {
         Section(header: Text(LocalizedString("Connection options", comment: "Text describing options for connecting to sensor or transmitter"))) {
 
-            NavigationLink(destination: Libre2DirectSetup(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: pairingService)) {
+            NavigationLink(destination: Libre2DirectSetup(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: pairingService, onDirectPaired: onDirectPaired, onDirectDone: onDirectDone)) {
                 Text(LocalizedString("Libre 2 Direct", comment: "Libre 2 connection option"))
                     .actionButtonStyle(.primary)
                     .padding([.top, .bottom], 8)
             }
 
-            NavigationLink(destination: BluetoothSelection(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, searcher: bluetoothSearcher)) {
-                Text(LocalizedString("Bluetooth Transmitters", comment: "Bluetooth Transmitter connection option"))
+            NavigationLink(destination: TransmitterSetupIntroView(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, bluetoothSearcher: bluetoothSearcher)) {
+                Text(LocalizedString("Bluetooth Transmitter", comment: "Bluetooth Transmitter connection option"))
                     .actionButtonStyle(.primary)
                     .padding([.top, .bottom], 8)
             }
@@ -45,16 +53,14 @@ struct ModeSelectionView: View {
     var body : some View {
         GuidePage(content: {
             VStack {
-                getLeadingImage()
                 
-                HStack {
-                    InstructionList(instructions: [
-                        LocalizedString("Sensor should be activated and fully warmed up.", comment: "Label text for step 1 of connection setup"),
-                        LocalizedString("Select the type of setup you want.", comment: "Label text for step 2 of connection setup"),
-                        LocalizedString("Most libre 1 and libre 2 sensors are supported, including Libre 2 generation 2 and Libre 2 Plus sensors; see readme.md for details.", comment: "Label text for step 3 of connection setup"),
-                        LocalizedString("Fair warning: The sensor will be not be using the manufacturer's algorithm, and some safety mitigations present in the manufacturers algorithm might be missing when you use this.", comment: "Label text for step 4 of connection setup")
-                    ])
+                VStack(alignment: .leading, spacing: 12) {
+                    ConnectionOptionRow(hasTransmitter: false, text: Text(markdown: LocalizedString("**Libre 2 Direct:** a Libre 2 or Libre 2 Plus sensor, connected straight to your phone.", comment: "Explains the Libre 2 Direct option")))
+                    ConnectionOptionRow(hasTransmitter: true, text: Text(markdown: LocalizedString("**Bluetooth Transmitter:** an add-on such as MiaoMiao or Bubble, on a Libre 1 or Libre 2 sensor.", comment: "Explains the Bluetooth Transmitter option")))
+                    Text(LocalizedString("Please note: the manufacturer's algorithm is not used, and some of its safety checks may be missing.", comment: "Safety warning on the first setup page"))
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
   
             }
 
@@ -64,14 +70,43 @@ struct ModeSelectionView: View {
             }.padding()
         }
         
-        .navigationBarTitle("New Device Setup", displayMode: .large)
+        .navigationBarTitle(LocalizedString("New Device Setup", comment: "Navigation title of the first setup page"), displayMode: .large)
         .navigationBarItems(trailing: cancelButton)
         .navigationBarBackButtonHidden(true)
     }
 }
 
+/// What to do before choosing a transmitter: unlike Libre 2 direct, the app cannot start the sensor
+struct TransmitterSetupIntroView: View {
+    @ObservedObject var cancelNotifier: GenericObservableObject
+    @ObservedObject var saveNotifier: GenericObservableObject
+    var bluetoothSearcher: BluetoothSearcher
+
+    var body: some View {
+        GuidePage(content: {
+            VStack {
+                ConnectionIllustration(hasTransmitter: true, size: 52)
+                    .padding(.vertical, 16)
+                InstructionList(instructions: [
+                    LocalizedString("Start your sensor with the Libre app or reader first. It cannot be started through a transmitter.", comment: "Step 1 before choosing a transmitter"),
+                    LocalizedString("Wait until the sensor has fully warmed up.", comment: "Step 2 before choosing a transmitter"),
+                    LocalizedString("Put the transmitter on the sensor and keep your phone nearby.", comment: "Step 3 before choosing a transmitter")
+                ])
+            }
+        }) {
+            NavigationLink(destination: BluetoothSelection(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, searcher: bluetoothSearcher)) {
+                Text(LocalizedString("Continue", comment: "Button title to go on to the list of transmitters"))
+                    .actionButtonStyle(.primary)
+            }
+            .padding()
+        }
+        .navigationTitle(LocalizedString("Connect a Transmitter", comment: "Navigation title of the page before choosing a transmitter"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct ModeSelectionView_Previews: PreviewProvider {
     static var previews: some View {
-        ModeSelectionView(cancelNotifier: GenericObservableObject(), saveNotifier: GenericObservableObject(), pairingService: MockSensorPairingService(), bluetoothSearcher: MockBluetoothSearcher())
+        ModeSelectionView(cancelNotifier: GenericObservableObject(), saveNotifier: GenericObservableObject(), pairingService: MockSensorPairingService(), bluetoothSearcher: MockBluetoothSearcher(), onDirectPaired: { _ in }, onDirectDone: {})
     }
 }

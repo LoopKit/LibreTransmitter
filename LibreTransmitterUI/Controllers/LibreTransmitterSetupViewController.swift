@@ -20,6 +20,7 @@ class LibreTransmitterSetupViewController: UINavigationController, CGMManagerOnb
     fileprivate lazy var logger = Logger(forType: Self.self)
 
     var cgmManager: LibreTransmitterManagerV3
+    private var hasOnboarded = false
 
     init(displayGlucosePreference: DisplayGlucosePreference, cgmManager: LibreTransmitterManagerV3, bluetoothStatus: LoopBluetoothStatus) {
         SelectionState.shared.selectedStringIdentifier = UserDefaults.standard.preSelectedDevice
@@ -29,11 +30,24 @@ class LibreTransmitterSetupViewController: UINavigationController, CGMManagerOnb
         let cancelNotifier = GenericObservableObject()
         let saveNotifier = GenericObservableObject()
 
-        let myView = ModeSelectionView(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: cgmManager.pairingService, bluetoothSearcher: cgmManager.bluetoothSearcher)
-            .environmentObject(displayGlucosePreference)
-            .environment(\.loopBluetoothStatus, bluetoothStatus)
+        super.init(nibName: nil, bundle: nil)
 
-        super.init(rootViewController: UIHostingController(rootView: myView))
+        let myView = ModeSelectionView(
+            cancelNotifier: cancelNotifier,
+            saveNotifier: saveNotifier,
+            pairingService: cgmManager.pairingService,
+            bluetoothSearcher: cgmManager.bluetoothSearcher,
+            onDirectPaired: { [weak self] info in
+                self?.onboardDirectSensor(info)
+            },
+            onDirectDone: { [weak self] in
+                self?.finishOnboarding()
+            }
+        )
+        .environmentObject(displayGlucosePreference)
+        .environment(\.loopBluetoothStatus, bluetoothStatus)
+
+        setViewControllers([UIHostingController(rootView: myView)], animated: false)
 
         cancelNotifier.listenOnce { [weak self] in
             self?.cancel()
@@ -43,6 +57,28 @@ class LibreTransmitterSetupViewController: UINavigationController, CGMManagerOnb
             self?.save()
         }
 
+    }
+
+    private func onboardDirectSensor(_ info: SensorPairingInfo) {
+        guard !hasOnboarded else { return }
+        hasOnboarded = true
+
+        // Notify Loop before recording the start so cgmManagerDelegate is attached for the sensorStart event.
+        cgmManagerOnboardingDelegate?.cgmManagerOnboarding(didCreateCGMManager: cgmManager)
+        if let startDate = info.warmupStartDate() {
+            cgmManager.recordPairedSensorStart(
+                uuid: info.uuid,
+                patchInfo: info.patchInfo,
+                startDate: startDate,
+                maxWearMinutes: info.sensorData?.maxMinutesWearTime ?? 0
+            )
+        }
+        cgmManager.establishProxy()
+        cgmManagerOnboardingDelegate?.cgmManagerOnboarding(didOnboardCGMManager: cgmManager)
+    }
+
+    private func finishOnboarding() {
+        completionDelegate?.completionNotifyingDidComplete(self)
     }
 
     deinit {

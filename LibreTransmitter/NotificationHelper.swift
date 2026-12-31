@@ -57,7 +57,6 @@ public struct NotificationPermissionStatus: Equatable {
 public enum NotificationHelper {
 
     fileprivate enum Identifiers: String {
-        case libre2directFinishedSetup = "com.loopkit.libremiaomiao.libre2direct-notification"
         case noSensorDetected = "com.loopkit.libremiaomiao.nosensordetected-notification"
         case sensorChange = "com.loopkit.libremiaomiao.sensorchange-notification"
         case invalidSensor = "com.loopkit.libremiaomiao.invalidsensor-notification"
@@ -107,16 +106,6 @@ public enum NotificationHelper {
 
 // MARK: Sensor related notification sendouts
 public extension NotificationHelper {
-    static func sendLibre2DirectFinishedSetupNotifcation() {
-        ensureCanSendNotification {
-            let content = UNMutableNotificationContent()
-            content.title = LocalizedString("Libre 2 Direct Setup Complete", comment: "Notification title when Libre 2 direct setup has finished")
-            content.body = LocalizedString("Establishing initial connection can take up to 4 minutes. Keep your phone unlocked and Loop in the foreground while connecting", comment: "Notification body when Libre 2 direct setup has finished")
-
-            addRequest(identifier: .libre2directFinishedSetup, content: content)
-        }
-    }
-
     
     static func sendSensorNotDetectedNotificationIfNeeded(noSensor: Bool) {
         guard UserDefaults.standard.mmAlertNoSensorDetected && noSensor else {

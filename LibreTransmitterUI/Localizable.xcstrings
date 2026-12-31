@@ -558,6 +558,14 @@
       "comment" : "Accessibility label of the wait after a start that could not be confirmed (1: seconds)",
       "extractionState" : "manual"
     },
+    "**Bluetooth Transmitter:** an add-on such as MiaoMiao or Bubble, on a Libre 1 or Libre 2 sensor." : {
+      "comment" : "Explains the Bluetooth Transmitter option",
+      "extractionState" : "manual"
+    },
+    "**Libre 2 Direct:** a Libre 2 or Libre 2 Plus sensor, connected straight to your phone." : {
+      "comment" : "Explains the Libre 2 Direct option",
+      "extractionState" : "manual"
+    },
     "60 min" : {
       "comment" : "End of the new sensor's warmup in the timeline of a choice",
       "extractionState" : "manual"
@@ -2046,6 +2054,10 @@
       "comment" : "Settings warning title when the app is not allowed to use Bluetooth",
       "extractionState" : "manual"
     },
+    "Bluetooth Transmitter" : {
+      "comment" : "Bluetooth Transmitter connection option",
+      "extractionState" : "manual"
+    },
     "Bluetooth Transmitters" : {
       "comment" : "Bluetooth Transmitter connection option",
       "localizations" : {
@@ -2677,8 +2689,16 @@
       "comment" : "Step before connecting the next sensor, and the reason shown by Face ID",
       "extractionState" : "manual"
     },
+    "Connect a Transmitter" : {
+      "comment" : "Navigation title of the page before choosing a transmitter",
+      "extractionState" : "manual"
+    },
     "Connect to Wi-Fi or cellular data and try again. Nothing was changed on the sensor." : {
       "comment" : "Problem body when sensor keys could not be downloaded",
+      "extractionState" : "manual"
+    },
+    "Connect Your Sensor" : {
+      "comment" : "Navigation title for the Libre 2 onboarding scan screen",
       "extractionState" : "manual"
     },
     "Connection" : {
@@ -2830,6 +2850,10 @@
     },
     "Connection State" : {
       "comment" : "Row label for the Bluetooth connection state",
+      "extractionState" : "manual"
+    },
+    "Continue" : {
+      "comment" : "Button title to go on to the list of transmitters",
       "extractionState" : "manual"
     },
     "Copies the serial number" : {
@@ -6036,6 +6060,10 @@
       "comment" : "Step to connect the next sensor",
       "extractionState" : "manual"
     },
+    "Hold the top of your phone still against the sensor." : {
+      "comment" : "Step 3 of Connect Your Sensor during setup",
+      "extractionState" : "manual"
+    },
     "hour" : {
       "comment" : "Unit for singular hour in sensor life remaining",
       "localizations" : {
@@ -6323,7 +6351,11 @@
       }
     },
     "If another app uses this sensor, turn off Bluetooth for that app in the iPhone's Settings." : {
-      "comment" : "Line 3 of the Change Sensor screen when starting sensors is disabled",
+      "comment" : "Step 2 of Connect Your Sensor during setup",
+      "extractionState" : "manual"
+    },
+    "If you use a transmitter, start and warm up your sensor with the Libre app or reader first." : {
+      "comment" : "Label text for step 1 of AuthView when the app can start sensors",
       "extractionState" : "manual"
     },
     "Internet connection needed" : {
@@ -9539,6 +9571,10 @@
       },
       "comment" : "Toggle to keep raw sensor data for issue reports"
     },
+    "Please note: the manufacturer's algorithm is not used, and some of its safety checks may be missing." : {
+      "comment" : "Safety warning on the first setup page",
+      "extractionState" : "manual"
+    },
     "Press the Authenticate Button." : {
       "comment" : "Label text for step 2 of AuthView",
       "localizations" : {
@@ -9839,6 +9875,14 @@
     },
     "Put the sensor on first. Connect now or later?" : {
       "comment" : "Question above the two choices on Start or Change Sensor",
+      "extractionState" : "manual"
+    },
+    "Put the sensor on first. It can be new or already running." : {
+      "comment" : "Step 1 of Connect Your Sensor during setup",
+      "extractionState" : "manual"
+    },
+    "Put the transmitter on the sensor and keep your phone nearby." : {
+      "comment" : "Step 3 before choosing a transmitter",
       "extractionState" : "manual"
     },
     "Rate of Change" : {
@@ -11836,6 +11880,10 @@
       "comment" : "Settings row that opens the screen to start a new sensor or change to another one",
       "extractionState" : "manual"
     },
+    "Start your sensor with the Libre app or reader first. It cannot be started through a transmitter." : {
+      "comment" : "Step 1 before choosing a transmitter",
+      "extractionState" : "manual"
+    },
     "Strength" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13265,6 +13313,10 @@
           }
         }
       }
+    },
+    "Wait until the sensor has fully warmed up." : {
+      "comment" : "Step 2 before choosing a transmitter",
+      "extractionState" : "manual"
     },
     "Waiting for first reading…" : {
       "comment" : "Last measurement placeholder before the first reading",
