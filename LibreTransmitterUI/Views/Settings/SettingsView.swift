@@ -6,6 +6,7 @@
 //  Copyright © 2021 LoopKit Authors. All rights reserved.
 //
 
+import Combine
 import SwiftUI
 
 import LibreTransmitter
@@ -19,6 +20,7 @@ struct SettingsView: View {
     @Environment(\.guidanceColors) private var guidanceColors
     @Environment(\.glucoseTintColor) private var glucoseTintColor
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.loopBluetoothStatus) private var bluetoothStatus
 
     private static let longDateFormatter: DateFormatter = {
         let df = DateFormatter()
@@ -51,6 +53,12 @@ struct SettingsView: View {
 
     @State private var showingDestructQuestion = false
     @State private var showingReconnectQuestion = false
+    @State private var startedSensor: StartedSensor? = UserDefaults.standard.startedSensor
+    @State private var currentTime = Date()
+    @State private var showsStartOrChange = false
+    /// Fixed while the screens above settings are open: a change of flow would reset them in the middle of a scan
+    @State private var isDirect: Bool
+    private let minuteTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
     // @State private var showingExporter = false
     // @Environment(\.presentationMode) var presentationMode
 
@@ -59,6 +67,11 @@ struct SettingsView: View {
     var sensorHUDStatus: () -> SensorHUDStatus?
     var sensorLifecycleProgress: () -> SensorLifecycleProgress?
     var isDeviceSelected: () -> Bool
+    var isLibre2Direct: () -> Bool
+    var currentSensorUID: () -> Data?
+    var pauseCurrentSensor: () -> Void
+    var resumeCurrentSensor: () -> Void
+    var finishSensorChange: (SensorPairingInfo) -> Void
     var previousSensor: () -> LibreSensorRecord?
     /// The persisted date of the newest reading, known after a relaunch before the first new one
     var latestReadingDate: () -> Date?
@@ -81,6 +94,11 @@ struct SettingsView: View {
         sensorHUDStatus: @escaping () -> SensorHUDStatus?,
         sensorLifecycleProgress: @escaping () -> SensorLifecycleProgress?,
         isDeviceSelected: @escaping () -> Bool,
+        isLibre2Direct: @escaping () -> Bool = { false },
+        currentSensorUID: @escaping () -> Data? = { nil },
+        pauseCurrentSensor: @escaping () -> Void = {},
+        resumeCurrentSensor: @escaping () -> Void = {},
+        finishSensorChange: @escaping (SensorPairingInfo) -> Void = { _ in },
         previousSensor: @escaping () -> LibreSensorRecord?,
         latestReadingDate: @escaping () -> Date?,
         communicationLog: DeviceCommunicationLog,
@@ -100,6 +118,12 @@ struct SettingsView: View {
         self.sensorHUDStatus = sensorHUDStatus
         self.sensorLifecycleProgress = sensorLifecycleProgress
         self.isDeviceSelected = isDeviceSelected
+        self.isLibre2Direct = isLibre2Direct
+        _isDirect = State(initialValue: isLibre2Direct())
+        self.currentSensorUID = currentSensorUID
+        self.pauseCurrentSensor = pauseCurrentSensor
+        self.resumeCurrentSensor = resumeCurrentSensor
+        self.finishSensorChange = finishSensorChange
         self.previousSensor = previousSensor
         self.latestReadingDate = latestReadingDate
         self.communicationLog = communicationLog
@@ -133,9 +157,31 @@ struct SettingsView: View {
             deleteSection
         }
         .listStyle(.insetGrouped)
-        .onAppear(perform: refreshNotificationStatus)
+        // Outside the list, whose rows come and go with the sensor's state and would close the open screen
+        .background(
+            NavigationLink(destination: startOrChangeSensorView, isActive: $showsStartOrChange) {
+                EmptyView()
+            }
+            .hidden()
+        )
+        .onAppear {
+            refreshNotificationStatus()
+            startedSensor = UserDefaults.standard.startedSensor
+            currentTime = Date()
+            isDirect = isLibre2Direct()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             refreshNotificationStatus()
+            startedSensor = UserDefaults.standard.startedSensor
+            currentTime = Date()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            DispatchQueue.main.async {
+                startedSensor = UserDefaults.standard.startedSensor
+            }
+        }
+        .onReceive(minuteTimer) { date in
+            currentTime = date
         }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -145,7 +191,7 @@ struct SettingsView: View {
         .confirmationDialog(LocalizedString("Are you sure you want to delete this CGM?", comment: "Title of the confirmation before deleting the CGM"),
                             isPresented: $showingDestructQuestion, titleVisibility: .visible) {
             Button(LocalizedString("Delete CGM", comment: "Button title to delete CGM"), role: .destructive) {
-                authenticate { success in
+                authenticate(reason: LocalizedString("Confirm to delete this CGM.", comment: "Reason shown by Face ID before deleting the CGM")) { success in
                     if success {
                         DispatchQueue.main.async {
                             notifyDelete.notify()
@@ -161,29 +207,9 @@ struct SettingsView: View {
 
     // MARK: Warnings
 
-    private enum BannerSeverity {
-        case warning
-        case critical
-    }
-
     /// One style for every warning in settings, as LoopKitUI's warning panel and G7SensorKit's warnings
-    private func warningBanner(title: String, message: String, severity: BannerSeverity) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: severity == .critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
-                .font(.title3)
-                .foregroundStyle(severity == .critical ? guidanceColors.critical : guidanceColors.warning)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.headline)
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+    private func warningBanner(title: String, message: String, severity: SensorWarningBanner.Severity) -> some View {
+        SensorWarningBanner(title: title, message: message, severity: severity)
     }
 
     @ViewBuilder
@@ -198,6 +224,9 @@ struct SettingsView: View {
                     warningBanner(title: LocalizedString("Sensor Expired", comment: "Settings warning title when the sensor has expired"),
                                   message: LocalizedString("Replace your sensor now. You will not get glucose readings until you do.", comment: "Settings warning text when the sensor has expired"),
                                   severity: .critical)
+                }
+                if let nextRow = changeSectionModel.nextSensorRow {
+                    nextSensorInfoRow(nextRow)
                 }
                 pairNewSensorButton
             }
@@ -239,20 +268,19 @@ struct SettingsView: View {
         }
     }
 
-    // The only way to the pairing flow while the sensor needs replacing, so Change Sensor is hidden then
+    // The way to the pairing flow while the sensor needs replacing, so the row below is hidden then
     private var pairNewSensorButton: some View {
-        ZStack {
-            NavigationLink(destination: changeSensorView) {
-                EmptyView()
-            }
-            .opacity(0)
-            Text(LocalizedString("Pair New Sensor", comment: "Button title in settings to pair a replacement sensor"))
+        Button {
+            showsStartOrChange = true
+        } label: {
+            Text(isDirect && Features.allowsStartingSensors
+                ? changeSectionModel.rowTitle
+                : LocalizedString("Pair New Sensor", comment: "Button title in settings to pair a replacement sensor"))
                 .actionButtonStyle(.primary)
         }
+        .buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 16, trailing: 16))
         .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 
     /// A lost connection or sensor, while the sensor would otherwise give readings
@@ -619,15 +647,90 @@ struct SettingsView: View {
         })
     }
 
-    private var changeSensorView: some View {
-        AuthView(completeNotifier: notifyComplete, notifyReset: notifyReset, notifyReconnect: notifyReconnect, pairingService: pairingService, bluetoothSearcher: bluetoothSearcher)
+    private var connectAdvice: SensorConnectAdvice {
+        SensorConnectAdvice(isPaired: isDeviceSelected(), sessionIsOver: sessionIsOver,
+                            status: sensorHUDStatus(), latestReading: latestReadingDate(), now: Date())
+    }
+
+    /// Libre 2 direct: start a sensor, change to another one, or connect the one that was already started
+    @ViewBuilder
+    private var startOrChangeSensorView: some View {
+        if isDirect {
+            SensorChangeView(
+                advice: changeSectionModel.offersStart ? connectAdvice : nil,
+                otherAdvice: Features.allowsStartingSensors ? connectAdvice : nil,
+                hasCurrentSensor: isDeviceSelected(),
+                sessionIsOver: sessionIsOver,
+                pairingService: pairingService,
+                currentSensorUID: currentSensorUID,
+                pauseCurrentSensor: pauseCurrentSensor,
+                resumeCurrentSensor: resumeCurrentSensor,
+                finishChange: finishSensorChange
+            )
+            .environment(\.guidanceColors, guidanceColors)
+            .environment(\.loopBluetoothStatus, bluetoothStatus)
+        } else {
+            AuthView(completeNotifier: notifyComplete, notifyReset: notifyReset, notifyReconnect: notifyReconnect, pairingService: pairingService, bluetoothSearcher: bluetoothSearcher)
+        }
+    }
+
+    private func nextSensorInfoRow(_ row: SettingsChangeSectionModel.NextSensorRow) -> some View {
+        let icon: String
+        let color: Color
+        switch row {
+        case .warmingUp:
+            icon = "clock"
+            color = .secondary
+        case .ready:
+            icon = "checkmark.circle"
+            color = Color(.systemGreen)
+        case .uncertain:
+            icon = "exclamationmark.triangle"
+            color = guidanceColors.warning
+        }
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+            Text(row.text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var changeSectionModel: SettingsChangeSectionModel {
+        SettingsChangeSectionModel.make(
+            isLibre2Direct: isDirect,
+            allowsStartingSensors: Features.allowsStartingSensors,
+            startedSensor: startedSensor,
+            currentSensorUID: currentSensorUID(),
+            now: currentTime
+        )
     }
 
     private var changeSensorSection: some View {
-        Section(footer: Text(LocalizedString("Pair a new sensor or another transmitter. You confirm before the current one is disconnected.", comment: "Footer under the Change Sensor row in settings"))) {
-            NavigationLink(destination: changeSensorView) {
-                Label(LocalizedString("Change Sensor", comment: "Settings row that opens the flow to pair a new sensor or transmitter"), systemImage: "arrow.triangle.swap")
+        let model = changeSectionModel
+        return Section(footer: Text(model.footer)) {
+            if let nextRow = model.nextSensorRow {
+                nextSensorInfoRow(nextRow)
             }
+            Button {
+                showsStartOrChange = true
+            } label: {
+                HStack {
+                    Label(model.rowTitle, systemImage: "arrow.triangle.swap")
+                    Spacer()
+                    // As the disclosure indicator of the rows above
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color(.tertiaryLabel))
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .tint(.primary)
         }
     }
 
@@ -917,6 +1020,96 @@ struct SettingsView: View {
         return status == .expired || status == .failed
     }
 
+}
+
+/// Which rows and footer the settings change-sensor section displays.
+struct SettingsChangeSectionModel: Equatable {
+    enum NextSensorRow: Equatable {
+        case warmingUp(String)
+        case ready(String)
+        case uncertain(String)
+
+        var text: String {
+            switch self {
+            case .warmingUp(let text), .ready(let text), .uncertain(let text):
+                return text
+            }
+        }
+    }
+
+    let nextSensorRow: NextSensorRow?
+    /// Whether the user can choose to start a sensor and connect it later
+    let offersStart: Bool
+    let rowTitle: String
+    let footer: String
+
+    static func make(
+        isLibre2Direct: Bool,
+        allowsStartingSensors: Bool,
+        startedSensor: StartedSensor?,
+        currentSensorUID: Data?,
+        now: Date = Date(),
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) -> SettingsChangeSectionModel {
+        guard isLibre2Direct else {
+            return SettingsChangeSectionModel(
+                nextSensorRow: nil,
+                offersStart: false,
+                rowTitle: LocalizedString("Change Sensor", comment: "Settings row that opens the flow to pair a new sensor or transmitter"),
+                footer: LocalizedString("Pair a new sensor or another transmitter. You confirm before the current one is disconnected.", comment: "Footer under the Change Sensor row in settings")
+            )
+        }
+
+        guard allowsStartingSensors else {
+            return SettingsChangeSectionModel(
+                nextSensorRow: nil,
+                offersStart: false,
+                rowTitle: LocalizedString("Change Sensor", comment: "Settings row that opens the flow to pair a new sensor or transmitter"),
+                footer: LocalizedString("Change Sensor disconnects the current one, after you confirm.", comment: "Footer under the Change Sensor row in settings when Start New Sensor is hidden")
+            )
+        }
+
+        let nextSensor: StartedSensor?
+        if let startedSensor,
+           startedSensor.uid != currentSensorUID,
+           !startedSensor.isOver(now: now) {
+            nextSensor = startedSensor
+        } else {
+            nextSensor = nil
+        }
+
+        let nextRow: NextSensorRow?
+        let offersStart: Bool
+        if let nextSensor {
+            switch nextSensor.status {
+            case .startSent:
+                nextRow = .uncertain(LocalizedString("Next sensor: could not confirm that it started. Scan it again.", comment: "Settings info row when starting a next sensor lost contact before confirmation"))
+                offersStart = true
+            case .started:
+                if nextSensor.isReady(now: now) {
+                    nextRow = .ready(LocalizedString("Next sensor: ready", comment: "Settings info row when a started next sensor has finished warming up"))
+                } else {
+                    let readyTime = SensorTimeFormatting.shortTime(nextSensor.readyDate, locale: locale, timeZone: timeZone)
+                    nextRow = .warmingUp(String(
+                        format: LocalizedString("Next sensor: ready at %@", comment: "Settings info row when a started next sensor is warming up (1: ready time)"),
+                        readyTime
+                    ))
+                }
+                offersStart = false
+            }
+        } else {
+            nextRow = nil
+            offersStart = true
+        }
+
+        return SettingsChangeSectionModel(
+            nextSensorRow: nextRow,
+            offersStart: offersStart,
+            rowTitle: LocalizedString("Start or Change Sensor", comment: "Settings row that opens the screen to start a new sensor or change to another one"),
+            footer: LocalizedString("You confirm before the current sensor is disconnected.", comment: "Footer under the Start or Change Sensor row in settings")
+        )
+    }
 }
 
 /// The sensor state on the sensor card, from the HUD status so it always matches the rest of settings

@@ -25,6 +25,7 @@ struct LeadingImage: View {
     var body: some View {
         Image(uiImage: image)
             .resizable()
+            .accessibilityHidden(true)
             .aspectRatio(contentMode: ContentMode.fit)
             .frame(height: self.verticalSizeClass == .compact ? LeadingImage.compactScreenImageHeight : LeadingImage.regularScreenImageHeight)
             .padding(.vertical, self.verticalSizeClass == .compact ? 0 : nil)
@@ -37,14 +38,13 @@ extension View {
         LeadingImage(UIImage(named: "libresensor200", in: Bundle.current, compatibleWith: nil)!)
     }
     
-    func authenticate(success authSuccess: @escaping (Bool) -> Void) {
+    func authenticate(reason: String = LocalizedString("Confirm to change your sensor or transmitter.", comment: "Reason shown by Face ID before setting up another device"), success authSuccess: @escaping (Bool) -> Void) {
         let context = LAContext()
         var error: NSError?
         
         // check whether authentication is possible
         if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
             // it's possible, so go ahead and use it
-            let reason = "We need to unlock your data."
 
             context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) {  success, _  in
                 authSuccess(success)

@@ -44,7 +44,7 @@ extension EnvironmentValues {
 }
 
 /// Bluetooth off or not allowed, which keeps the sensor from connecting after the scan
-private struct SetupBluetoothWarning: View {
+struct SetupBluetoothWarning: View {
     @ObservedObject var status: LoopBluetoothStatus
     @Environment(\.guidanceColors) private var guidanceColors
 
