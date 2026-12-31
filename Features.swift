@@ -19,6 +19,15 @@ public final class Features {
     static public var glucoseSettingsRequireAuthentication = false
     
     static public var allowsEditingFactoryCalibrationData = false
+
+    // Not yet tried on a real sensor. To try it on a phone, change false to true here: this file is part of both
+    // LibreTransmitter and LibreTransmitterUI, so a compilation condition set on one would let the scan start a
+    // sensor while the screens say it can't.
+    #if targetEnvironment(simulator)
+    static public var allowsStartingSensors = true
+    #else
+    static public var allowsStartingSensors = false
+    #endif
     static public var allowOneMinuteReadings: Bool {
         get { UserDefaults.standard.bool(forKey: allowOneMinuteReadingsKey) }
         set { UserDefaults.standard.set(newValue, forKey: allowOneMinuteReadingsKey) }

@@ -11,7 +11,7 @@ import CoreNFC
 import LoopKit
 import OSLog
 
-public enum PairingError: Error {
+public enum PairingError: Error, Equatable {
     case noTagInfo
     case noSensorData
     /// The sensor's patch info, shown so that users can report it: a new Libre 2 batch
@@ -24,6 +24,11 @@ public enum PairingError: Error {
     case gen2KeysUnavailable
     case gen2KeysRejected
     case readInterrupted
+    case startUncertain
+    case sensorEnded
+    case currentSensorScanned
+    case startingNotAllowed
+    case streamingNotEnabled
 }
 
 extension PairingError: LocalizedError {
@@ -50,6 +55,16 @@ extension PairingError: LocalizedError {
             return LocalizedString("The downloaded Libre 2 Gen 2 keys failed their integrity check", comment: "error description for PairingError.gen2KeysRejected")
         case .readInterrupted:
             return LocalizedString("The sensor scan was interrupted", comment: "error description for PairingError.readInterrupted")
+        case .startUncertain:
+            return LocalizedString("Could not confirm that the sensor started", comment: "error description for PairingError.startUncertain")
+        case .sensorEnded:
+            return LocalizedString("This sensor has ended", comment: "error description for PairingError.sensorEnded")
+        case .currentSensorScanned:
+            return LocalizedString("This is the sensor you are currently using", comment: "error description for PairingError.currentSensorScanned")
+        case .startingNotAllowed:
+            return LocalizedString("This build cannot start a new sensor", comment: "error description for PairingError.startingNotAllowed")
+        case .streamingNotEnabled:
+            return LocalizedString("Could not turn on Bluetooth on this sensor", comment: "error description for PairingError.streamingNotEnabled")
         }
     }
 
@@ -65,6 +80,10 @@ extension PairingError: LocalizedError {
             return LocalizedString("Nothing was installed. Try again on a different network, and report it if it keeps failing", comment: "Recovery suggestion for PairingError.gen2KeysRejected")
         case .readInterrupted:
             return LocalizedString("Hold the top of your phone still against the sensor until the scan finishes, and try again", comment: "Recovery suggestion for PairingError.readInterrupted")
+        case .startUncertain:
+            return LocalizedString("Scan the same sensor again to check. It will not be started twice.", comment: "Recovery suggestion for PairingError.startUncertain")
+        case .streamingNotEnabled:
+            return LocalizedString("Hold the top of your phone still against the sensor and try again", comment: "Recovery suggestion for PairingError.streamingNotEnabled")
         default:
             return nil
         }

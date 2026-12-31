@@ -17,6 +17,10 @@
       "comment" : "Notification body when the sensor's calibration data is invalid",
       "extractionState" : "manual"
     },
+    "Could not confirm that the sensor started" : {
+      "comment" : "error description for PairingError.startUncertain",
+      "extractionState" : "manual"
+    },
     "Could not decrypt sensor contents" : {
       "comment" : "error description for PairingError.decryptionError",
       "localizations" : {
@@ -589,6 +593,10 @@
         }
       }
     },
+    "Could not turn on Bluetooth on this sensor" : {
+      "comment" : "error description for PairingError.streamingNotEnabled",
+      "extractionState" : "manual"
+    },
     "Delete the CGM and set it up again" : {
       "comment" : "Notification body when no transmitter is selected",
       "extractionState" : "manual"
@@ -1054,6 +1062,10 @@
           }
         }
       }
+    },
+    "Hold the top of your phone still against the sensor and try again" : {
+      "comment" : "Recovery suggestion for PairingError.streamingNotEnabled",
+      "extractionState" : "manual"
     },
     "Invalid libre checksum" : {
       "comment" : "Notification title for sensor data with invalid CRCs",
@@ -1852,6 +1864,10 @@
       "comment" : "Notification body when a new sensor is detected",
       "extractionState" : "manual"
     },
+    "Scan the same sensor again to check. It will not be started twice." : {
+      "comment" : "Recovery suggestion for PairingError.startUncertain",
+      "extractionState" : "manual"
+    },
     "Scan Your Sensor Again" : {
       "comment" : "Notification title when a Libre 2 sensor's readings cannot be used until it is scanned again",
       "extractionState" : "manual"
@@ -1912,8 +1928,20 @@
       "comment" : "Why the CGM is inoperable: the sensor has failed",
       "extractionState" : "manual"
     },
+    "This build cannot start a new sensor" : {
+      "comment" : "error description for PairingError.startingNotAllowed",
+      "extractionState" : "manual"
+    },
+    "This is the sensor you are currently using" : {
+      "comment" : "error description for PairingError.currentSensorScanned",
+      "extractionState" : "manual"
+    },
     "This might be an intermittent problem, but please check that your transmitter is tightly secured over your sensor" : {
       "comment" : "Notification body when the transmitter finds no sensor",
+      "extractionState" : "manual"
+    },
+    "This sensor has ended" : {
+      "comment" : "error description for PairingError.sensorEnded",
       "extractionState" : "manual"
     },
     "U" : {
