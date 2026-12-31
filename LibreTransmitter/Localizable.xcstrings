@@ -921,6 +921,10 @@
       "comment" : "Shown instead of a glucose value above the sensor's range",
       "extractionState" : "manual"
     },
+    "Hold the top of your iPhone near the new sensor to start it" : {
+      "comment" : "NFC sheet prompt when scanning a new sensor to start it for later",
+      "extractionState" : "manual"
+    },
     "Hold the top of your iPhone near the sensor to pair" : {
       "localizations" : {
         "ar" : {
