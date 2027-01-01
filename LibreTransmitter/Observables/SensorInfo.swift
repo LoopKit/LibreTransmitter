@@ -68,6 +68,19 @@ public class SensorInfo: ObservableObject, Equatable, Hashable {
         }
     }
     
+    public func reset() {
+        sensorAge = ""
+        sensorAgeLeft = ""
+        sensorEndTime = ""
+        sensorState = ""
+        sensorSerial = ""
+        sensorMinutesLeft = 0
+        sensorMinutesSinceStart = 0
+        sensorMaxMinutesWearTime = 0
+        activatedAt = nil
+        expiresAt = nil
+    }
+
     public static func == (lhs: SensorInfo, rhs: SensorInfo) -> Bool {
          lhs.sensorAge == rhs.sensorAge && lhs.sensorAgeLeft == rhs.sensorAgeLeft &&
          lhs.sensorEndTime == rhs.sensorEndTime && lhs.sensorState == rhs.sensorState &&

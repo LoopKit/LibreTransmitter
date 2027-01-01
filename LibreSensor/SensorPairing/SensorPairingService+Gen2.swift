@@ -22,14 +22,17 @@
 
 import Foundation
 import CoreNFC
+import LoopKit
 import os.log
 
 /// What a gen2 NFC pairing yields.
 struct Libre2Gen2PairingResult {
-    let fram: Data              // decrypted, 344 bytes, CRCs checked
-    let rootSlot: Int           // stored as Sensor.keyIndex
-    let streamingAuthData: Data // 10 bytes
-    let bleAddress: Data        // as the sensor sends it (least significant byte first)
+    let fram: Data                    // decrypted, 344 bytes, CRCs checked
+    let rootSlot: Int                 // stored as Sensor.keyIndex
+    let streamingAuthData: Data?      // 10 bytes, nil for .startOnly
+    let bleAddress: Data?             // as the sensor sends it (least significant byte first), nil for .startOnly
+    let startDate: Date?              // set when this scan started the sensor
+    let startedSensor: StartedSensor? // set when this scan started the sensor
 }
 
 enum Libre2Gen2Pairing {
@@ -41,7 +44,14 @@ enum Libre2Gen2Pairing {
     /// Run the gen2 NFC exchange. `custom` sends ISO 15693 custom command 0xA1
     /// with the given parameters and returns the reply as CoreNFC does.
     static func pair(uid: [UInt8],
+                     patchInfo: Data = Data(),
+                     purpose: SensorScanPurpose = .connect,
+                     currentUID: Data? = nil,
+                     userDefaults: UserDefaults = .standard,
+                     startingAllowed: Bool = Features.allowsStartingSensors,
+                     now: () -> Date = Date.init,
                      keyStore: Libre2Gen2KeyStore = Libre2Gen2RootKeyStore(),
+                     log: ((String, DeviceLogEntryType) -> Void)? = nil,
                      custom: (Data) async throws -> Data) async throws -> Libre2Gen2PairingResult {
         // Each command is retried on its own, as LibreLink does, so one
         // dropped exchange in the 20 needed does not fail the pairing.
@@ -74,6 +84,7 @@ enum Libre2Gen2Pairing {
         guard let credential = keyStore.credential(forIndex: rootSlot) else {
             throw PairingError.gen2CredentialsUnavailable
         }
+        log?("generation 2 root slot \(rootSlot)", .connection)
 
         // FRAM: an authenticated 0x1F, then encrypted A1 21 reads.
         let framExchange = try Libre2Gen2NFCExchange(uid: uid, credential: credential)
@@ -90,47 +101,157 @@ enum Libre2Gen2Pairing {
             }
             fram += try framExchange.decryptBlocks(dataKey: dataKey, firstBlock: first, encrypted: Array(reply[h...]))
         }
-        // Calibration comes from FRAM, and glucose is computed from it. Never
-        // store calibration from bytes that are not self-consistent.
-        guard let sensorData = SensorData(bytes: fram), sensorData.hasValidCRCs else {
-            throw PairingError.decryptionError
+
+        // Decide after reading memory and before sending anything that changes the sensor (0x1E or 0x1B).
+        let uidData = Data(uid)
+        let sensorData = SensorData(bytes: fram)
+        let memoryIsValid = sensorData?.hasValidCRCs == true
+        let state = sensorData?.state ?? .unknown
+        log?("generation 2 sensor \(uidData.hexEncodedString()) state \(state.description), memory valid: \(memoryIsValid)", .connection)
+
+        let decision = SensorScanPlan.decide(
+            purpose: purpose,
+            uid: uidData,
+            patchInfo: patchInfo,
+            memoryIsValid: memoryIsValid,
+            state: state,
+            currentUID: currentUID,
+            startedSensor: userDefaults.startedSensor,
+            startingAllowed: startingAllowed,
+            now: now()
+        )
+        log?("generation 2 scan decision for \(purpose.rawValue): \(decision)", .connection)
+
+        if memoryIsValid, state == .starting || state == .ready,
+           decision != .stop(.unreadable), decision != .stop(.unsupported) {
+            SensorScanPlan.confirmStartedSensorIfNeeded(uid: uidData, in: userDefaults, log: log)
         }
 
-        // Enable streaming last: an authenticated 0x1E.
-        let streamExchange = try Libre2Gen2NFCExchange(uid: uid, credential: credential)
-        let streamRequest = try streamExchange.request(challenge: try await send([Libre2Gen2.cmdReadChallenge]),
-                                                       command: Libre2Gen2.cmdEnableStreaming)
-        let payload = try streamExchange.commandReply(try await send(streamRequest), payloadCount: 9)
+        func enableStreaming() async throws -> (streamingAuthData: Data, bleAddress: Data) {
+            let streamExchange = try Libre2Gen2NFCExchange(uid: uid, credential: credential)
+            let challenge = try await send([Libre2Gen2.cmdReadChallenge])
+            let streamRequest = try streamExchange.request(challenge: challenge, command: Libre2Gen2.cmdEnableStreaming)
+            let payload: [UInt8]
+            do {
+                payload = try streamExchange.commandReply(try await send(streamRequest), payloadCount: 9)
+            } catch {
+                log?("generation 2 enable streaming failed: \(error.localizedDescription)", .error)
+                throw PairingError.streamingNotEnabled
+            }
+            let bleAddress = Data(payload[0..<6])
+            let mac = Data(bleAddress.reversed()).hexEncodedString().uppercased()
+            log?("generation 2 streaming enabled, MAC address \(mac.formattedMacAddress)", .connection)
+            return (Data(streamExchange.streamingAuthData(enableStreamingPayload: payload)), bleAddress)
+        }
 
-        return Libre2Gen2PairingResult(fram: Data(fram), rootSlot: rootSlot,
-                                       streamingAuthData: Data(streamExchange.streamingAuthData(enableStreamingPayload: payload)),
-                                       bleAddress: Data(payload[0..<6]))
+        func activate(maxWearMinutes: Int) async throws -> StartedSensor {
+            let activateExchange = try Libre2Gen2NFCExchange(uid: uid, credential: credential)
+            let challenge = try await send([Libre2Gen2.cmdReadChallenge])
+            let activateRequest = try activateExchange.request(challenge: challenge, command: Libre2Gen2.cmdActivate)
+
+            let startDate = now()
+            let pending = StartedSensor(
+                uid: uidData,
+                patchInfo: patchInfo,
+                serial: SensorScanPlan.serialNumber(uid: uidData, patchInfo: patchInfo),
+                maxWearMinutes: maxWearMinutes,
+                startDate: startDate,
+                status: .startSent
+            )
+            // Persist intent before sending 0x1B so a lost reply leaves the sensor marked uncertain.
+            userDefaults.startedSensor = pending
+            log?("starting generation 2 sensor \(uidData.hexEncodedString())", .connection)
+
+            // Send 0x1B once, never through the retrying `send`.
+            do {
+                let activateReply = [UInt8](try await custom(Data(activateRequest)))
+                _ = try activateExchange.commandReply(activateReply, payloadCount: Libre2Gen2.activationPayloadCount)
+            } catch {
+                log?("generation 2 start command failed or reply invalid: \(error.localizedDescription)", .error)
+                throw PairingError.startUncertain
+            }
+
+            var confirmed = pending
+            confirmed.status = .started
+            userDefaults.startedSensor = confirmed
+            log?("generation 2 sensor \(uidData.hexEncodedString()) started", .connection)
+            return confirmed
+        }
+
+        switch decision {
+        case .stop(let problem):
+            throw SensorScanPlan.pairingError(for: problem, patchInfo: patchInfo, framCount: fram.count, memoryIsValid: memoryIsValid)
+
+        case .pair:
+            let stream = try await enableStreaming()
+            return Libre2Gen2PairingResult(fram: Data(fram), rootSlot: rootSlot,
+                                           streamingAuthData: stream.streamingAuthData,
+                                           bleAddress: stream.bleAddress,
+                                           startDate: nil, startedSensor: nil)
+
+        case .startAndPair:
+            guard let sensorData else { throw PairingError.noSensorData }
+            // LibreLink's order: 0x1E first, and only if its reply is valid, 0x1B.
+            let stream = try await enableStreaming()
+            let started = try await activate(maxWearMinutes: sensorData.maxMinutesWearTime)
+            return Libre2Gen2PairingResult(fram: Data(fram), rootSlot: rootSlot,
+                                           streamingAuthData: stream.streamingAuthData,
+                                           bleAddress: stream.bleAddress,
+                                           startDate: started.startDate, startedSensor: started)
+
+        case .confirm:
+            guard let sensorData else { throw PairingError.noSensorData }
+            let started = SensorScanPlan.rememberRunningSensor(uid: uidData, patchInfo: patchInfo, sensorData: sensorData, now: now(), in: userDefaults)
+            return Libre2Gen2PairingResult(fram: Data(fram), rootSlot: rootSlot,
+                                           streamingAuthData: nil, bleAddress: nil,
+                                           startDate: started.startDate, startedSensor: started)
+
+        case .start:
+            guard let sensorData else { throw PairingError.noSensorData }
+            let started = try await activate(maxWearMinutes: sensorData.maxMinutesWearTime)
+            return Libre2Gen2PairingResult(fram: Data(fram), rootSlot: rootSlot,
+                                           streamingAuthData: nil, bleAddress: nil,
+                                           startDate: started.startDate, startedSensor: started)
+        }
     }
 }
 
 extension Libre2Gen2PairingResult {
     /// The BLE name, as gen1 derives it from its enable-streaming reply.
-    var macAddress: String { Data(bleAddress.reversed()).hexEncodedString().uppercased() }
+    var macAddress: String? {
+        bleAddress.map { Data($0.reversed()).hexEncodedString().uppercased() }
+    }
 
-    func pairingInfo(sensorUID: Data, patchInfo: Data) -> SensorPairingInfo {
-        SensorPairingInfo(uuid: sensorUID, patchInfo: patchInfo, fram: fram, streamingEnabled: true,
-                          macAddress: macAddress, keyIndex: rootSlot, streamingAuthData: streamingAuthData)
+    func pairingInfo(sensorUID: Data, patchInfo: Data) -> SensorPairingInfo? {
+        guard let streamingAuthData, let macAddress else { return nil }
+        return SensorPairingInfo(uuid: sensorUID, patchInfo: patchInfo, fram: fram, streamingEnabled: true,
+                                 macAddress: macAddress, keyIndex: rootSlot, streamingAuthData: streamingAuthData,
+                                 startDate: startDate)
     }
 }
 
 extension SensorPairingService {
 
-    func pairGen2(session: NFCTagReaderSession, tag: NFCISO15693Tag, sensorUID: Data, patchInfo: Data) {
+    func pairGen2(session: NFCTagReaderSession, tag: NFCISO15693Tag, sensorUID: Data, patchInfo: Data,
+                  purpose: SensorScanPurpose = .connect) {
         guard sensorUID.count == Libre2Gen2.uidLength, patchInfo.count == 6 || patchInfo.count == 8 else {
             pairingLog("generation 2: UID of \(sensorUID.count) bytes or patch info of \(patchInfo.count) bytes", type: .error)
-            session.invalidate(errorMessage: PairingError.noSensorData.localizedDescription)
             sendError(PairingError.noSensorData)
+            session.invalidate(errorMessage: PairingError.noSensorData.localizedDescription)
             return
         }
 
         Task {
             do {
-                let result = try await Libre2Gen2Pairing.pair(uid: [UInt8](sensorUID)) { parameters in
+                let result = try await Libre2Gen2Pairing.pair(
+                    uid: [UInt8](sensorUID),
+                    patchInfo: patchInfo,
+                    purpose: purpose,
+                    currentUID: SensorScanPlan.currentSensorUID(in: userDefaults),
+                    userDefaults: userDefaults,
+                    startingAllowed: Features.allowsStartingSensors,
+                    log: { self.pairingLog($0, type: $1) }
+                ) { parameters in
                     try await withCheckedThrowingContinuation { continuation in
                         tag.customCommand(requestFlags: .highDataRate, customCommandCode: 0xA1,
                                           customRequestParameters: parameters) { response, error in
@@ -142,16 +263,28 @@ extension SensorPairingService {
                         }
                     }
                 }
-                self.pairingLog("generation 2 sensor \(sensorUID.hexEncodedString()) paired, root slot \(result.rootSlot), MAC address \(result.macAddress)")
-                self.sendUpdate(result.pairingInfo(sensorUID: sensorUID, patchInfo: patchInfo))
+                switch purpose {
+                case .startOnly:
+                    guard let started = result.startedSensor else {
+                        throw PairingError.startUncertain
+                    }
+                    self.sendStarted(started)
+                case .connect:
+                    guard let info = result.pairingInfo(sensorUID: sensorUID, patchInfo: patchInfo),
+                          let macAddress = result.macAddress else {
+                        throw PairingError.streamingNotEnabled
+                    }
+                    self.pairingLog("generation 2 sensor \(sensorUID.hexEncodedString()) \(info.startDate == nil ? "paired" : "started and paired"), root slot \(result.rootSlot), MAC address \(macAddress.formattedMacAddress)")
+                    self.sendUpdate(info)
+                }
                 session.invalidate()
             } catch {
                 self.pairingLog("generation 2 pairing failed: \(error.localizedDescription)", type: .error)
                 // Only an unknown root slot means the sensor can't be supported; anything
                 // else (a dropped NFC exchange, an unexpected reply) is worth a new scan
                 let pairingError = error as? PairingError ?? .readInterrupted
+                self.sendError(pairingError, from: session)
                 session.invalidate(errorMessage: pairingError.localizedDescription)
-                self.sendError(pairingError)
             }
         }
     }

@@ -25,6 +25,17 @@ public class GlucoseInfo: ObservableObject, Equatable, Hashable {
     @Published public var prediction: LoopQuantity?
     @Published public var predictionDate: Date?
 
+    public func reset() {
+        glucose = nil
+        date = nil
+        condition = nil
+        checksum = ""
+        trend = nil
+        trendRate = nil
+        prediction = nil
+        predictionDate = nil
+    }
+
     public static func ==(lhs: GlucoseInfo, rhs: GlucoseInfo) -> Bool {
          lhs.glucose == rhs.glucose && lhs.date == rhs.date && lhs.condition == rhs.condition &&
          lhs.checksum == rhs.checksum && lhs.trend == rhs.trend && lhs.trendRate == rhs.trendRate &&

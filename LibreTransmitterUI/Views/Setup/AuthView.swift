@@ -26,6 +26,8 @@ struct AuthView: View {
 
     var pairingService: SensorPairingProtocol
     var bluetoothSearcher: BluetoothSearcher
+    /// Saves and connects a Libre 2 sensor that was paired directly
+    var onDirectPaired: (SensorPairingInfo) -> Void
     
     var exclamation: Image {
         Image(systemName: "exclamationmark.triangle.fill")
@@ -42,7 +44,7 @@ struct AuthView: View {
                 Text(LocalizedString("Authenticated", comment: "Text confirming user is authenticated in AuthView"))
                     
                     .transition(AnyTransition.opacity.combined(with: .move(edge: .bottom)))
-                NavigationLink(destination: ModeSelectionView(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: pairingService, bluetoothSearcher: bluetoothSearcher), isActive: $isNavigationActive) {
+                NavigationLink(destination: ModeSelectionView(cancelNotifier: cancelNotifier, saveNotifier: saveNotifier, pairingService: pairingService, bluetoothSearcher: bluetoothSearcher, onDirectPaired: onDirectPaired, onDirectDone: { completeNotifier.notify() }), isActive: $isNavigationActive) {
                     Button(action: {
                         self.notifyReset.notify()
                         self.isNavigationActive = true
@@ -125,7 +127,9 @@ struct AuthView: View {
                 
                 HStack {
                     InstructionList(instructions: [
-                        LocalizedString("Activate and finish warming up a new sensor with another app or physical reader.", comment: "Label text for step 1 of AuthView"),
+                        Features.allowsStartingSensors
+                            ? LocalizedString("If you use a transmitter, start and warm up your sensor with the Libre app or reader first.", comment: "Label text for step 1 of AuthView when the app can start sensors")
+                            : LocalizedString("Activate and finish warming up a new sensor with another app or physical reader.", comment: "Label text for step 1 of AuthView"),
                         LocalizedString("Press the Authenticate Button.", comment: "Label text for step 2 of AuthView"),
                         LocalizedString("Proceed to pair new sensor in the next screens. Note that you will lose connection to any existing sensor or transmitter", comment: "Label text for step 3 of AuthView")
                     ])
@@ -160,6 +164,6 @@ struct AuthView: View {
 
 struct AuthView_Previews: PreviewProvider {
     static var previews: some View {
-        AuthView(completeNotifier: GenericObservableObject(), notifyReset: GenericObservableObject(), notifyReconnect: GenericObservableObject(), pairingService: MockSensorPairingService(), bluetoothSearcher: MockBluetoothSearcher())
+        AuthView(completeNotifier: GenericObservableObject(), notifyReset: GenericObservableObject(), notifyReconnect: GenericObservableObject(), pairingService: MockSensorPairingService(), bluetoothSearcher: MockBluetoothSearcher(), onDirectPaired: { _ in })
     }
 }

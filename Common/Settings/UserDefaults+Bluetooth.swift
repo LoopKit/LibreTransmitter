@@ -30,6 +30,13 @@ extension UserDefaults {
         }
     }
 
+    /// `preSelectedDevice` when it is a Libre 2 sensor and not a transmitter, known before it is found again.
+    /// Empty for a transmitter, nil when neither has connected since this was added.
+    var libre2DirectDevice: String? {
+        get { string(forKey: "com.loopkit.libre2.directDevice") }
+        set { set(newValue, forKey: "com.loopkit.libre2.directDevice") }
+    }
+
     public var preSelectedDevice: String? {
         get {
             if let astr = string(forKey: Key.bluetoothDeviceUUIDString.rawValue) {

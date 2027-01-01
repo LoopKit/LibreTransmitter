@@ -807,12 +807,47 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         return UserDefaults.standard.preSelectedDevice != nil || UserDefaults.standard.preSelectedUid != nil || SelectionState.shared.selectedUID != nil
     }
     
+    /// Whether this manager is set up for a Libre 2 sensor connected directly to the phone.
+    /// `preSelectedDevice` holds the sensor's Bluetooth UUID once discovered, so plugin and saved sensor state are checked too.
+    public var isLibre2DirectConnection: Bool {
+        if let proxy, proxy.hasActivePlugin {
+            return proxy.isLibre2Direct
+        }
+        if let connection = NotificationConnection(transmitterType: transmitterInfoObservable.transmitterType) {
+            return connection == .libre2Direct
+        }
+        let defaults = UserDefaults.standard
+        if defaults.preSelectedUid != nil || SelectionState.shared.selectedUID != nil {
+            return true
+        }
+        guard let device = defaults.preSelectedDevice else {
+            return defaults.preSelectedSensor != nil
+        }
+        if let direct = defaults.libre2DirectDevice {
+            return direct == device
+        }
+        // Not recorded yet: the first launch after an update, with the sensor not found
+        return defaults.preSelectedSensor.map { $0.uuid.hexEncodedString() == defaults.currentSensor } ?? false
+    }
+
+    /// The UID of the currently paired Libre 2 sensor, if any.
+    public var currentSensorUID: Data? {
+        SensorScanPlan.currentSensorUID(in: .standard)
+    }
+
     public func resetManager() {
         proxy?.activePlugin?.reset()
         disconnect()
-        transmitterInfoObservable = TransmitterInfo()
-        sensorInfoObservable = SensorInfo()
-        glucoseInfoObservable = GlucoseInfo()
+        let resetObservables = {
+            self.transmitterInfoObservable.reset()
+            self.sensorInfoObservable.reset()
+            self.glucoseInfoObservable.reset()
+        }
+        if Thread.isMainThread {
+            resetObservables()
+        } else {
+            DispatchQueue.main.async(execute: resetObservables)
+        }
         lastSensorState.value = nil
         sensorNotDetected.value = false
         let currentSensor = UserDefaults.standard.currentSensor
@@ -821,6 +856,54 @@ open class LibreTransmitterManagerV3: CGMManager, LibreTransmitterDelegate {
         updateManagerState { $0 = $0.resetForPairing(currentSensor: currentSensor, now: Date()) }
         updateSensorStatus()
 
+    }
+
+    /// Records a sensor that was started during pairing so warm-up shows immediately before Bluetooth data arrives.
+    public func recordPairedSensorStart(uuid: Data, patchInfo: Data, startDate: Date, maxWearMinutes: Int) {
+        let expiresAt = maxWearMinutes > 0 ? startDate + TimeInterval(minutes: Double(maxWearMinutes)) : nil
+        let sensor = Sensor(uuid: uuid, patchInfo: patchInfo, maxAge: maxWearMinutes)
+        let serial = Self.serialNumber(of: sensor)
+
+        verifySensorChange(for: uuid, activatedAt: startDate, maxWearMinutes: maxWearMinutes)
+        updateSensorTimes(activatedAt: startDate, expiresAt: expiresAt, maxWearMinutes: maxWearMinutes)
+        updateManagerState { $0.sensorSerial = serial }
+
+        let applyObservables = {
+            self.sensorInfoObservable.activatedAt = startDate
+            self.sensorInfoObservable.expiresAt = expiresAt
+            self.sensorInfoObservable.sensorMaxMinutesWearTime = maxWearMinutes
+            self.sensorInfoObservable.sensorMinutesLeft = maxWearMinutes
+            self.sensorInfoObservable.sensorMinutesSinceStart = 0
+            self.sensorInfoObservable.sensorSerial = serial ?? "-"
+            self.updateSensorStatus()
+        }
+        if Thread.isMainThread {
+            applyObservables()
+        } else {
+            DispatchQueue.main.async(execute: applyObservables)
+        }
+    }
+
+    /// Completes a direct Libre 2 sensor change after the new sensor has been saved.
+    public func finishDirectSensorChange(with info: SensorPairingInfo) {
+        resetManager()
+        // The old sensor's reading would show as the new one's until its first; its date still filters what Loop has
+        if let latestBackfill {
+            delegateStartDate.value = latestBackfill.startDate
+        }
+        latestBackfill = nil
+        latestPrediction = nil
+        glucoseDisplay = nil
+        countTimesWithoutData = 0
+        if let startDate = info.warmupStartDate() {
+            recordPairedSensorStart(
+                uuid: info.uuid,
+                patchInfo: info.patchInfo,
+                startDate: startDate,
+                maxWearMinutes: info.sensorData?.maxMinutesWearTime ?? 0
+            )
+        }
+        establishProxy()
     }
 
     public func disconnect() {
@@ -1391,6 +1474,9 @@ extension LibreTransmitterManagerV3 {
 
             self.transmitterInfoObservable.connectionState = self.proxy?.connectionStateString ?? "n/a"
             self.transmitterInfoObservable.transmitterType = self.proxy?.shortTransmitterName ?? "Unknown"
+            if let proxy = self.proxy, proxy.hasActivePlugin {
+                UserDefaults.standard.libre2DirectDevice = proxy.isLibre2Direct ? UserDefaults.standard.preSelectedDevice : ""
+            }
 
             if let sensorData {
                 self.logger.debug("will set sensorInfoObservable")

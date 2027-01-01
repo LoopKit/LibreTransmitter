@@ -554,6 +554,22 @@
         }
       }
     },
+    "%d seconds until you can scan again" : {
+      "comment" : "Accessibility label of the wait after a start that could not be confirmed (1: seconds)",
+      "extractionState" : "manual"
+    },
+    "**Bluetooth Transmitter:** an add-on such as MiaoMiao or Bubble, on a Libre 1 or Libre 2 sensor." : {
+      "comment" : "Explains the Bluetooth Transmitter option",
+      "extractionState" : "manual"
+    },
+    "**Libre 2 Direct:** a Libre 2 or Libre 2 Plus sensor, connected straight to your phone." : {
+      "comment" : "Explains the Libre 2 Direct option",
+      "extractionState" : "manual"
+    },
+    "60 min" : {
+      "comment" : "End of the new sensor's warmup in the timeline of a choice",
+      "extractionState" : "manual"
+    },
     "Activate and finish warming up a new sensor with another app or physical reader." : {
       "comment" : "Label text for step 1 of AuthView",
       "localizations" : {
@@ -1136,6 +1152,10 @@
     },
     "All connections" : {
       "comment" : "Header of the notification settings that apply to every connection type",
+      "extractionState" : "manual"
+    },
+    "Also works for a running sensor" : {
+      "comment" : "Point under both choices on Start or Change Sensor",
       "extractionState" : "manual"
     },
     "Always Notify Glucose" : {
@@ -2034,6 +2054,10 @@
       "comment" : "Settings warning title when the app is not allowed to use Bluetooth",
       "extractionState" : "manual"
     },
+    "Bluetooth Transmitter" : {
+      "comment" : "Bluetooth Transmitter connection option",
+      "extractionState" : "manual"
+    },
     "Bluetooth Transmitters" : {
       "comment" : "Bluetooth Transmitter connection option",
       "localizations" : {
@@ -2501,6 +2525,10 @@
       "comment" : "Settings row that opens the flow to pair a new sensor or transmitter",
       "extractionState" : "manual"
     },
+    "Change Sensor disconnects the current one, after you confirm." : {
+      "comment" : "Footer under the Change Sensor row in settings when Start New Sensor is hidden",
+      "extractionState" : "manual"
+    },
     "Click to Snooze Alerts" : {
       "comment" : "Text describing click to snooze label in snoozeview",
       "extractionState" : "stale",
@@ -2647,6 +2675,30 @@
     },
     "Communication Log" : {
       "comment" : "Title of the communication log screen",
+      "extractionState" : "manual"
+    },
+    "Confirm to change your sensor or transmitter." : {
+      "comment" : "Reason shown by Face ID before setting up another device",
+      "extractionState" : "manual"
+    },
+    "Confirm to delete this CGM." : {
+      "comment" : "Reason shown by Face ID before deleting the CGM",
+      "extractionState" : "manual"
+    },
+    "Confirm to disconnect your current sensor." : {
+      "comment" : "Step before connecting the next sensor, and the reason shown by Face ID",
+      "extractionState" : "manual"
+    },
+    "Connect a Transmitter" : {
+      "comment" : "Navigation title of the page before choosing a transmitter",
+      "extractionState" : "manual"
+    },
+    "Connect to Wi-Fi or cellular data and try again. Nothing was changed on the sensor." : {
+      "comment" : "Problem body when sensor keys could not be downloaded",
+      "extractionState" : "manual"
+    },
+    "Connect Your Sensor" : {
+      "comment" : "Navigation title for the Libre 2 onboarding scan screen",
       "extractionState" : "manual"
     },
     "Connection" : {
@@ -2800,6 +2852,10 @@
       "comment" : "Row label for the Bluetooth connection state",
       "extractionState" : "manual"
     },
+    "Continue" : {
+      "comment" : "Button title to go on to the list of transmitters",
+      "extractionState" : "manual"
+    },
     "Copies the serial number" : {
       "comment" : "Accessibility hint of the sensor serial number in settings",
       "extractionState" : "manual"
@@ -2810,6 +2866,18 @@
     },
     "Copy Serial Number" : {
       "comment" : "Accessibility label of the button that copies the previous sensor's serial number",
+      "extractionState" : "manual"
+    },
+    "Could not check sensor keys" : {
+      "comment" : "Problem title when downloaded sensor keys failed verification",
+      "extractionState" : "manual"
+    },
+    "Could not confirm that the sensor started. Wait two minutes from your first scan, then scan the same sensor again. It will not be started twice." : {
+      "comment" : "Problem body when contact was lost while starting a sensor",
+      "extractionState" : "manual"
+    },
+    "Could not read the sensor" : {
+      "comment" : "Problem title when a sensor scan could not be completed",
       "extractionState" : "manual"
     },
     "Could not save" : {
@@ -3257,6 +3325,14 @@
           }
         }
       }
+    },
+    "Current" : {
+      "comment" : "Label of the current sensor in the timeline of a choice",
+      "extractionState" : "manual"
+    },
+    "Current sensor stays connected" : {
+      "comment" : "Point under Start now, connect manually later",
+      "extractionState" : "manual"
     },
     "Date" : {
       "comment" : "Title describing glucose date",
@@ -4286,6 +4362,10 @@
         }
       }
     },
+    "Disconnect & Scan" : {
+      "comment" : "Destructive button title on the Change Sensor screen",
+      "extractionState" : "manual"
+    },
     "Disconnect and unpair any other app or device communicating with the sensor via bluetooth." : {
       "comment" : "Label text for step 2 of libre2 setup",
       "localizations" : {
@@ -4428,6 +4508,14 @@
           }
         }
       }
+    },
+    "Disconnects your current sensor" : {
+      "comment" : "Point under Start now, connect now",
+      "extractionState" : "manual"
+    },
+    "Does not connect until you scan again" : {
+      "comment" : "Point under Start now, connect manually later when there is no working sensor",
+      "extractionState" : "manual"
     },
     "Done" : {
       "localizations" : {
@@ -4899,8 +4987,16 @@
       "comment" : "Settings label when the sensor's warmup takes longer than the usual hour",
       "extractionState" : "manual"
     },
+    "Finishing warmup. Readings start shortly. No need to scan again." : {
+      "comment" : "Result body when a connected sensor's warmup takes longer than the usual hour",
+      "extractionState" : "manual"
+    },
     "Firmware" : {
       "comment" : "Row label for the transmitter firmware version",
+      "extractionState" : "manual"
+    },
+    "For a new or running sensor" : {
+      "comment" : "Point under Start now, connect now when there is no working sensor",
       "extractionState" : "manual"
     },
     "For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once every five minutes." : {
@@ -5956,6 +6052,18 @@
         }
       }
     },
+    "Hold the top of your phone still against the sensor and try again." : {
+      "comment" : "Problem body when a sensor scan could not be completed",
+      "extractionState" : "manual"
+    },
+    "Hold the top of your phone still against the sensor you started." : {
+      "comment" : "Step to connect the next sensor",
+      "extractionState" : "manual"
+    },
+    "Hold the top of your phone still against the sensor." : {
+      "comment" : "Step 3 of Connect Your Sensor during setup",
+      "extractionState" : "manual"
+    },
     "hour" : {
       "comment" : "Unit for singular hour in sensor life remaining",
       "localizations" : {
@@ -6242,6 +6350,18 @@
         }
       }
     },
+    "If another app uses this sensor, turn off Bluetooth for that app in the iPhone's Settings." : {
+      "comment" : "Step 2 of Connect Your Sensor during setup",
+      "extractionState" : "manual"
+    },
+    "If you use a transmitter, start and warm up your sensor with the Libre app or reader first." : {
+      "comment" : "Label text for step 1 of AuthView when the app can start sensors",
+      "extractionState" : "manual"
+    },
+    "Internet connection needed" : {
+      "comment" : "Problem title when sensor keys could not be downloaded",
+      "extractionState" : "manual"
+    },
     "Invalid sensor" : {
       "localizations" : {
         "ar" : {
@@ -6384,6 +6504,10 @@
         }
       },
       "comment" : "Toggle for the invalid sensor notification"
+    },
+    "It cannot be started again. Use a new sensor." : {
+      "comment" : "Problem body when a scanned sensor has already ended",
+      "extractionState" : "manual"
     },
     "Just now" : {
       "comment" : "How long ago the last reading came, when less than a minute ago",
@@ -7575,6 +7699,10 @@
         }
       }
     },
+    "min left" : {
+      "comment" : "Below the number of minutes in the warmup countdown",
+      "extractionState" : "manual"
+    },
     "minute" : {
       "comment" : "Unit for singular minute in sensor life remaining",
       "localizations" : {
@@ -8148,6 +8276,10 @@
         }
       }
     },
+    "New" : {
+      "comment" : "Label of the new sensor in the timeline of a choice",
+      "extractionState" : "manual"
+    },
     "New Device Setup" : {
       "localizations" : {
         "ar" : {
@@ -8290,6 +8422,30 @@
         }
       }
     },
+    "New sensor is ready" : {
+      "comment" : "Result title when a sensor started earlier has warmed up",
+      "extractionState" : "manual"
+    },
+    "New sensor started" : {
+      "comment" : "Result title when a new sensor was started for later",
+      "extractionState" : "manual"
+    },
+    "Next sensor still warming up" : {
+      "comment" : "Warning title on Change Sensor when a started next sensor is not ready yet",
+      "extractionState" : "manual"
+    },
+    "Next sensor: could not confirm that it started. Scan it again." : {
+      "comment" : "Settings info row when starting a next sensor lost contact before confirmation",
+      "extractionState" : "manual"
+    },
+    "Next sensor: ready" : {
+      "comment" : "Settings info row when a started next sensor has finished warming up",
+      "extractionState" : "manual"
+    },
+    "Next sensor: ready at %@" : {
+      "comment" : "Settings info row when a started next sensor is warming up (1: ready time)",
+      "extractionState" : "manual"
+    },
     "No" : {
       "comment" : "Smoothing did not change this recent reading",
       "extractionState" : "manual"
@@ -8298,12 +8454,24 @@
       "comment" : "Settings warning text when readings have stopped coming",
       "extractionState" : "manual"
     },
+    "No readings for up to 60 mins" : {
+      "comment" : "Point under Start now, connect now",
+      "extractionState" : "manual"
+    },
     "No readings in the last 3 hours." : {
       "comment" : "Shown in the recent readings list when there are none",
       "extractionState" : "manual"
     },
+    "No readings until about %@ if you switch now." : {
+      "comment" : "Warning message on Change Sensor when a started next sensor is not ready yet (1: ready time)",
+      "extractionState" : "manual"
+    },
     "No readings — replace the sensor." : {
       "comment" : "Last measurement placeholder when the sensor has expired or failed",
+      "extractionState" : "manual"
+    },
+    "No second scan needed" : {
+      "comment" : "Point under Start now, connect now when there is no working sensor",
       "extractionState" : "manual"
     },
     "No sensor paired" : {
@@ -8322,6 +8490,10 @@
       "comment" : "Sensor state on the settings sensor card: the sensor has not been started yet",
       "extractionState" : "manual"
     },
+    "Not sure it started" : {
+      "comment" : "Problem title when contact was lost while starting a sensor",
+      "extractionState" : "manual"
+    },
     "Not used with your current connection." : {
       "comment" : "Footer sentence under the notification settings for the connection type that is not in use",
       "extractionState" : "manual"
@@ -8332,6 +8504,10 @@
     },
     "Notifications Are Off" : {
       "comment" : "Settings warning title when notifications are turned off for the app",
+      "extractionState" : "manual"
+    },
+    "Notifications are off, so you will not get a reminder." : {
+      "comment" : "Shown after starting a sensor for later when notifications are off",
       "extractionState" : "manual"
     },
     "Notify per reading" : {
@@ -8478,12 +8654,20 @@
         }
       }
     },
+    "Now" : {
+      "comment" : "Start of the timeline of a choice",
+      "extractionState" : "manual"
+    },
     "Off" : {
       "comment" : "Glucose smoothing option: off",
       "extractionState" : "manual"
     },
     "OK" : {
       "comment" : "Alert title when calibrations were saved",
+      "extractionState" : "manual"
+    },
+    "Only Libre 2 sensors can connect directly. (Code: %@)" : {
+      "comment" : "Problem body when the scanned sensor is not a Libre 2 (1: the sensor's patch info, for a report)",
       "extractionState" : "manual"
     },
     "Open Settings" : {
@@ -9387,6 +9571,10 @@
       },
       "comment" : "Toggle to keep raw sensor data for issue reports"
     },
+    "Please note: the manufacturer's algorithm is not used, and some of its safety checks may be missing." : {
+      "comment" : "Safety warning on the first setup page",
+      "extractionState" : "manual"
+    },
     "Press the Authenticate Button." : {
       "comment" : "Label text for step 2 of AuthView",
       "localizations" : {
@@ -9685,6 +9873,18 @@
       "comment" : "Row label for the projected current glucose in settings",
       "extractionState" : "manual"
     },
+    "Put the sensor on first. Connect now or later?" : {
+      "comment" : "Question above the two choices on Start or Change Sensor",
+      "extractionState" : "manual"
+    },
+    "Put the sensor on first. It can be new or already running." : {
+      "comment" : "Step 1 of Connect Your Sensor during setup",
+      "extractionState" : "manual"
+    },
+    "Put the transmitter on the sensor and keep your phone nearby." : {
+      "comment" : "Step 3 before choosing a transmitter",
+      "extractionState" : "manual"
+    },
     "Rate of Change" : {
       "comment" : "Row label for how fast glucose is rising or falling at the last reading",
       "extractionState" : "manual"
@@ -9693,8 +9893,20 @@
       "comment" : "Title of the screen with the details of one recent reading",
       "extractionState" : "manual"
     },
+    "Readings after up to 60 mins" : {
+      "comment" : "Point under Start now, connect now when there is no working sensor",
+      "extractionState" : "manual"
+    },
     "Readings given to Loop in the last 3 hours, newest first. They are kept until the app closes." : {
       "comment" : "Footer under the recent readings list in settings",
+      "extractionState" : "manual"
+    },
+    "Readings start at about %@. No need to scan again." : {
+      "comment" : "Result body when a new sensor was started and connected (1: ready time)",
+      "extractionState" : "manual"
+    },
+    "Ready at about %@. Then tap Start or Change Sensor to connect it." : {
+      "comment" : "Result body when a new sensor was started for later (1: ready time)",
       "extractionState" : "manual"
     },
     "Received" : {
@@ -9707,6 +9919,10 @@
     },
     "Readings pause until the connection is back, usually within a few minutes." : {
       "comment" : "Message of the confirmation before restarting the Bluetooth connection",
+      "extractionState" : "manual"
+    },
+    "Recommended" : {
+      "comment" : "Marks the recommended choice on Start or Change Sensor",
       "extractionState" : "manual"
     },
     "Reconnect now?" : {
@@ -10026,6 +10242,30 @@
           }
         }
       }
+    },
+    "Scan Again" : {
+      "comment" : "Button title to scan a sensor again after a problem",
+      "extractionState" : "manual"
+    },
+    "Scan again later to connect it" : {
+      "comment" : "Point under Start now, connect manually later",
+      "extractionState" : "manual"
+    },
+    "Scan Sensor" : {
+      "comment" : "Button title on the Connect Your Sensor onboarding screen",
+      "extractionState" : "manual"
+    },
+    "Scan the new one instead. To connect this one again, tap Cancel, open Start or Change Sensor and choose “Start now, connect now”." : {
+      "comment" : "Problem body when the user scanned their current sensor instead of the new one",
+      "extractionState" : "manual"
+    },
+    "Scanning not available" : {
+      "comment" : "Problem title when the phone has no NFC",
+      "extractionState" : "manual"
+    },
+    "Scanning..." : {
+      "comment" : "Button title while scanning a sensor",
+      "extractionState" : "manual"
     },
     "Schedule " : {
       "comment" : "Text describing schedule in alarmsettingsview",
@@ -10628,6 +10868,10 @@
       },
       "comment" : "Toggle for the sensor change notification"
     },
+    "Sensor connected" : {
+      "comment" : "Result title when an already running sensor was connected",
+      "extractionState" : "manual"
+    },
     "Sensor End" : {
       "comment" : "Row label for when the sensor ends",
       "extractionState" : "manual"
@@ -10963,6 +11207,10 @@
       "comment" : "Sensor card label when the sensor has not been started yet",
       "extractionState" : "manual"
     },
+    "Sensor not supported" : {
+      "comment" : "Problem title when the scanned sensor cannot be used",
+      "extractionState" : "manual"
+    },
     "Sensor Region" : {
       "comment" : "Row label for the sensor region",
       "extractionState" : "manual"
@@ -11255,6 +11503,10 @@
     },
     "Sensor Start" : {
       "comment" : "Row label for when the sensor started",
+      "extractionState" : "manual"
+    },
+    "Sensor started and connected" : {
+      "comment" : "Result title when a new sensor was started and connected",
       "extractionState" : "manual"
     },
     "Sensor State" : {
@@ -11612,6 +11864,26 @@
       "comment" : "Row label for whether a recent reading came live or as backfill",
       "extractionState" : "manual"
     },
+    "Start a Different Sensor" : {
+      "comment" : "Button title when a next sensor was started, to start another one instead",
+      "extractionState" : "manual"
+    },
+    "Start now, connect manually later" : {
+      "comment" : "Choice on Start or Change Sensor: only start the sensor, the user connects it with another scan",
+      "extractionState" : "manual"
+    },
+    "Start now, connect now" : {
+      "comment" : "Choice on Start or Change Sensor: start the sensor and connect it in the same scan",
+      "extractionState" : "manual"
+    },
+    "Start or Change Sensor" : {
+      "comment" : "Settings row that opens the screen to start a new sensor or change to another one",
+      "extractionState" : "manual"
+    },
+    "Start your sensor with the Libre app or reader first. It cannot be started through a transmitter." : {
+      "comment" : "Step 1 before choosing a transmitter",
+      "extractionState" : "manual"
+    },
     "Strength" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11754,6 +12026,10 @@
           }
         }
       }
+    },
+    "Tap Start or Change Sensor to connect it." : {
+      "comment" : "Result body when a sensor started earlier has warmed up",
+      "extractionState" : "manual"
     },
     "Temperature" : {
       "comment" : "Glucose smoothing option: smooth the sensor temperature",
@@ -11906,6 +12182,10 @@
         }
       }
     },
+    "The first reading can take up to four minutes." : {
+      "comment" : "Result body when an already running sensor was connected",
+      "extractionState" : "manual"
+    },
     "The newest reading the sensor sent when it came." : {
       "comment" : "Explanation of a live recent reading",
       "extractionState" : "manual"
@@ -11926,6 +12206,18 @@
       "comment" : "Settings warning text when the app is not allowed to use Bluetooth",
       "extractionState" : "manual"
     },
+    "This is your current sensor" : {
+      "comment" : "Problem title when the user scanned their current sensor instead of the new one",
+      "extractionState" : "manual"
+    },
+    "This phone cannot scan Libre 2 sensors." : {
+      "comment" : "Problem body when the phone has no NFC",
+      "extractionState" : "manual"
+    },
+    "This sensor has ended" : {
+      "comment" : "Problem title when a scanned sensor has already ended",
+      "extractionState" : "manual"
+    },
     "This sensor hasn't been started. Start it with the Libre app or reader." : {
       "comment" : "Settings warning text when the sensor has not been started yet",
       "extractionState" : "manual"
@@ -11933,6 +12225,10 @@
     "This setting applies only when LibreTransmitter is connected directly to a Libre 2 or Libre 2 Plus sensor." : {
       "comment" : "A warning that this setting is experimental.",
       "isCommentAutoGenerated" : true
+    },
+    "This version of the Libre 2 is not supported yet." : {
+      "comment" : "Problem body when the scanned Libre 2 uses unknown keys",
+      "extractionState" : "manual"
     },
     "Time" : {
       "comment" : "Row label for when a recent reading was taken",
@@ -12255,6 +12551,14 @@
           }
         }
       }
+    },
+    "Try Again" : {
+      "comment" : "Button title to try scanning a sensor again",
+      "extractionState" : "manual"
+    },
+    "Try again on a different network." : {
+      "comment" : "Problem body when downloaded sensor keys failed verification",
+      "extractionState" : "manual"
     },
     "Turn on Bluetooth in Control Center or Settings to get glucose readings." : {
       "comment" : "Settings warning text when Bluetooth is turned off",
@@ -13010,6 +13314,10 @@
         }
       }
     },
+    "Wait until the sensor has fully warmed up." : {
+      "comment" : "Step 2 before choosing a transmitter",
+      "extractionState" : "manual"
+    },
     "Waiting for first reading…" : {
       "comment" : "Last measurement placeholder before the first reading",
       "extractionState" : "manual"
@@ -13026,12 +13334,20 @@
       "comment" : "Sensor state on the settings sensor card: the sensor is in its warmup",
       "extractionState" : "manual"
     },
+    "Warms up for up to 60 mins" : {
+      "comment" : "Point under Start now, connect manually later",
+      "extractionState" : "manual"
+    },
     "Warmup completes in" : {
       "comment" : "Settings label during sensor warmup, followed by the remaining time",
       "extractionState" : "manual"
     },
     "Adds the official reader's sensor-age offset, so readings match the reader and LibreLink more closely: up to about 18 mg/dL (1 mmol/L) higher in the first day, and a few mg/dL higher in the last days of wear. In the first 9 hours low readings are raised more: 40 mg/dL (2.2 mmol/L) can show as 70 mg/dL (3.9 mmol/L). This can delay low alerts and make Loop dose as if glucose were higher. The official reader and LibreLink raise their readings in the same way. Check with a meter when a reading doesn't match how you feel, especially on a new sensor. Applies to every sensor and connection type, history backfill included." : {
       "comment" : "Footer explaining the sensor-age adjustment",
+      "extractionState" : "manual"
+    },
+    "Warmup, %d minutes left" : {
+      "comment" : "Accessibility label of the warmup countdown (1: minutes)",
       "extractionState" : "manual"
     },
     "With this enabled, LibreTransmitter sends the newest Libre 2 or Libre 2 Plus reading about once per minute. Loop can store and evaluate each reading, while its full dosing loop remains cadence-limited. The denser history may still affect glucose momentum, retrospective correction, alert timing, and other calculations." : {
@@ -13046,8 +13362,40 @@
       "comment" : "Smoothing changed this recent reading",
       "extractionState" : "manual"
     },
+    "You can connect it now. Readings start at about %@." : {
+      "comment" : "Message when a started next sensor is not ready yet and there is no other sensor to keep (1: ready time)",
+      "extractionState" : "manual"
+    },
+    "You can scan the sensor again now" : {
+      "comment" : "Accessibility label at the end of the wait after a start that could not be confirmed",
+      "extractionState" : "manual"
+    },
+    "You confirm before the current sensor is disconnected." : {
+      "comment" : "Footer under the Start or Change Sensor row in settings",
+      "extractionState" : "manual"
+    },
+    "You will get a reminder." : {
+      "comment" : "Shown after starting a sensor for later",
+      "extractionState" : "manual"
+    },
     "You will not see alerts about your sensor, such as when it is about to expire. Turn on notifications for this app in Settings." : {
       "comment" : "Settings warning text when notifications are turned off for the app",
+      "extractionState" : "manual"
+    },
+    "Your current sensor is paused. Tap Cancel to reconnect it." : {
+      "comment" : "Shown on a scan problem while the current sensor is disconnected, with a Cancel button",
+      "extractionState" : "manual"
+    },
+    "Your current sensor is paused. Tap Done to reconnect it." : {
+      "comment" : "Shown on a scan problem while the current sensor is disconnected, with a Done button",
+      "extractionState" : "manual"
+    },
+    "Your current sensor will be disconnected. You get no readings until the new one connects." : {
+      "comment" : "Line 1 of the Change Sensor screen when starting sensors is disabled",
+      "extractionState" : "manual"
+    },
+    "Your new sensor must be activated and fully warmed up." : {
+      "comment" : "Line 2 of the Change Sensor screen when starting sensors is disabled",
       "extractionState" : "manual"
     },
     "Your phone is not connected to the sensor or transmitter. Readings start again once it reconnects." : {

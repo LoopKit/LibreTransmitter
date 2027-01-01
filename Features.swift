@@ -19,6 +19,11 @@ public final class Features {
     static public var glucoseSettingsRequireAuthentication = false
     
     static public var allowsEditingFactoryCalibrationData = false
+
+    // Change it here, not with a compilation condition: this file is part of both LibreTransmitter and
+    // LibreTransmitterUI, so a condition set on one would let the scan and the screens disagree.
+    static public var allowsStartingSensors = true
+
     static public var allowOneMinuteReadings: Bool {
         get { UserDefaults.standard.bool(forKey: allowOneMinuteReadingsKey) }
         set { UserDefaults.standard.set(newValue, forKey: allowOneMinuteReadingsKey) }

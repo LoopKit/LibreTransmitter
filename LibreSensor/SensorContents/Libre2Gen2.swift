@@ -595,6 +595,8 @@ private func le(_ value: UInt32) -> [UInt8] {
 // streamingAuthData (the BLE provisioning) = streamPrefix ‖ salt ‖ payload9[6..<9].
 
 extension Libre2Gen2 {
+    static let cmdActivate: UInt8 = 0x1B
+    static let activationPayloadCount = 5
     static let cmdEnableStreaming: UInt8 = 0x1E
     static let cmdAuthenticateFRAMRead: UInt8 = 0x1F
     static let cmdReadBlocks: UInt8 = 0x21

@@ -3,6 +3,7 @@ public extension UserDefaults {
         case sensor = "com.loopkit.libre2sensor"
         case calibrationMapping = "com.loopkit.libre2sensor-calibrationmapping"
         case currentSensorUid = "com.loopkit.libre2sensor-currentSensorUid"
+        case startedSensor = "com.loopkit.libre2.startedSensor"
 
     }
     
@@ -62,6 +63,24 @@ public extension UserDefaults {
                 }
             } else {
                 removeObject(forKey: Key.calibrationMapping.rawValue)
+            }
+        }
+    }
+
+    var startedSensor: StartedSensor? {
+        get {
+            guard let data = data(forKey: Key.startedSensor.rawValue) else {
+                return nil
+            }
+            return try? JSONDecoder().decode(StartedSensor.self, from: data)
+        }
+        set {
+            if let newValue {
+                if let encoded = try? JSONEncoder().encode(newValue) {
+                    set(encoded, forKey: Key.startedSensor.rawValue)
+                }
+            } else {
+                removeObject(forKey: Key.startedSensor.rawValue)
             }
         }
     }

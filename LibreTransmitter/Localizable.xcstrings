@@ -17,6 +17,10 @@
       "comment" : "Notification body when the sensor's calibration data is invalid",
       "extractionState" : "manual"
     },
+    "Could not confirm that the sensor started" : {
+      "comment" : "error description for PairingError.startUncertain",
+      "extractionState" : "manual"
+    },
     "Could not decrypt sensor contents" : {
       "comment" : "error description for PairingError.decryptionError",
       "localizations" : {
@@ -589,6 +593,10 @@
         }
       }
     },
+    "Could not turn on Bluetooth on this sensor" : {
+      "comment" : "error description for PairingError.streamingNotEnabled",
+      "extractionState" : "manual"
+    },
     "Delete the CGM and set it up again" : {
       "comment" : "Notification body when no transmitter is selected",
       "extractionState" : "manual"
@@ -913,6 +921,10 @@
       "comment" : "Shown instead of a glucose value above the sensor's range",
       "extractionState" : "manual"
     },
+    "Hold the top of your iPhone near the new sensor to start it" : {
+      "comment" : "NFC sheet prompt when scanning a new sensor to start it for later",
+      "extractionState" : "manual"
+    },
     "Hold the top of your iPhone near the sensor to pair" : {
       "localizations" : {
         "ar" : {
@@ -1054,6 +1066,10 @@
           }
         }
       }
+    },
+    "Hold the top of your phone still against the sensor and try again" : {
+      "comment" : "Recovery suggestion for PairingError.streamingNotEnabled",
+      "extractionState" : "manual"
     },
     "Invalid libre checksum" : {
       "comment" : "Notification title for sensor data with invalid CRCs",
@@ -1531,6 +1547,10 @@
       "comment" : "Notification title when a new sensor is detected",
       "extractionState" : "manual"
     },
+    "New Sensor Ready" : {
+      "comment" : "Notification title when a sensor started for later has finished warming up",
+      "extractionState" : "manual"
+    },
     "No Libre Transmitter Selected" : {
       "comment" : "Notification title when no transmitter is selected",
       "extractionState" : "manual"
@@ -1852,6 +1872,10 @@
       "comment" : "Notification body when a new sensor is detected",
       "extractionState" : "manual"
     },
+    "Scan the same sensor again to check. It will not be started twice." : {
+      "comment" : "Recovery suggestion for PairingError.startUncertain",
+      "extractionState" : "manual"
+    },
     "Scan Your Sensor Again" : {
       "comment" : "Notification title when a Libre 2 sensor's readings cannot be used until it is scanned again",
       "extractionState" : "manual"
@@ -1912,8 +1936,20 @@
       "comment" : "Why the CGM is inoperable: the sensor has failed",
       "extractionState" : "manual"
     },
+    "This build cannot start a new sensor" : {
+      "comment" : "error description for PairingError.startingNotAllowed",
+      "extractionState" : "manual"
+    },
+    "This is the sensor you are currently using" : {
+      "comment" : "error description for PairingError.currentSensorScanned",
+      "extractionState" : "manual"
+    },
     "This might be an intermittent problem, but please check that your transmitter is tightly secured over your sensor" : {
       "comment" : "Notification body when the transmitter finds no sensor",
+      "extractionState" : "manual"
+    },
+    "This sensor has ended" : {
+      "comment" : "error description for PairingError.sensorEnded",
       "extractionState" : "manual"
     },
     "U" : {
@@ -2203,6 +2239,10 @@
         }
       }
     },
+    "Your new sensor has finished warming up. Open CGM settings, tap Start or Change Sensor, and scan it." : {
+      "comment" : "Notification body when a sensor started for later has finished warming up",
+      "extractionState" : "manual"
+    },
     "Your phone keeps failing to connect to your sensor. Keep your phone near the sensor, and close other apps that connect to it. If readings do not come back, tap Reconnect Now in the CGM settings." : {
       "comment" : "Alert body when connecting to a Libre 2 sensor keeps failing",
       "extractionState" : "manual"
@@ -2371,6 +2411,10 @@
       "extractionState" : "manual"
     },
     "Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Change Sensor and scan your current sensor." : {
+      "comment" : "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again",
+      "extractionState" : "manual"
+    },
+    "Your sensor is sending readings, but they cannot be used until you scan it again. In the CGM settings, tap Start or Change Sensor, choose “Start now, connect now” and scan your current sensor." : {
       "comment" : "Notification body when a Libre 2 sensor's readings cannot be used until it is scanned again",
       "extractionState" : "manual"
     }

@@ -44,7 +44,7 @@ extension EnvironmentValues {
 }
 
 /// Bluetooth off or not allowed, which keeps the sensor from connecting after the scan
-private struct SetupBluetoothWarning: View {
+struct SetupBluetoothWarning: View {
     @ObservedObject var status: LoopBluetoothStatus
     @Environment(\.guidanceColors) private var guidanceColors
 
@@ -74,6 +74,8 @@ private struct SetupBluetoothWarning: View {
                     } label: {
                         Label(LocalizedString("Open Settings", comment: "Button title to open the app's page in the iOS Settings app, where Bluetooth can be allowed"), systemImage: "gear")
                     }
+                    // Otherwise a tap anywhere in the list row opens Settings
+                    .buttonStyle(.borderless)
                 }
             }
             .padding(.vertical, 4)
@@ -82,123 +84,147 @@ private struct SetupBluetoothWarning: View {
 }
 
 struct Libre2DirectSetup: View {
+    private enum Phase {
+        case intro
+        case problem(SensorScanProblemContent)
+        case result(SensorScanResultKind)
+    }
 
     @Environment(\.loopBluetoothStatus) private var bluetoothStatus
 
-    @State private var presentableStatus: StatusMessage?
-    @State private var showPairingInfo = false
+    @State private var phase: Phase = .intro
     @State private var isPairing = false
-    @State private var pairingInfo = SensorPairingInfo()
+    /// Errors count only for a scan still under way; a sensor that got paired always counts
+    @State private var awaitsOutcome = false
 
     @ObservedObject public var cancelNotifier: GenericObservableObject
     @ObservedObject public var saveNotifier: GenericObservableObject
-    
+
     let pairingService: SensorPairingProtocol
+    /// Called before Done is tapped, so that leaving in another way does not lose the sensor
+    var onDirectPaired: (SensorPairingInfo) -> Void
+    var onDirectDone: () -> Void
+
+    private var instructions: [String] {
+        let firstLine: String
+        if Features.allowsStartingSensors {
+            firstLine = LocalizedString("Put the sensor on first. It can be new or already running.", comment: "Step 1 of Connect Your Sensor during setup")
+        } else {
+            firstLine = LocalizedString("Your sensor must be activated and fully warmed up.", comment: "Label text for step 1 of libre2 setup")
+        }
+        return [
+            firstLine,
+            LocalizedString("If another app uses this sensor, turn off Bluetooth for that app in the iPhone's Settings.", comment: "Step 2 of Connect Your Sensor during setup"),
+            LocalizedString("Hold the top of your phone still against the sensor.", comment: "Step 3 of Connect Your Sensor during setup")
+        ]
+    }
 
     func pairSensor() {
+        guard !isPairing else { return }
 
         pairingService.onCancel = {
             DispatchQueue.main.async {
                 isPairing = false
+                awaitsOutcome = false
             }
         }
-        
-        showPairingInfo = false
+
         isPairing = true
+        awaitsOutcome = true
 
         do {
-            try pairingService.pairSensor()
+            try pairingService.scan(purpose: .connect)
         } catch {
-            present(error)
+            receivePairingError(error)
         }
-    }
-
-    private func present(_ error: Error) {
-        let message = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
-        presentableStatus = StatusMessage(title: error.localizedDescription, message: message)
     }
 
     /// An error during the scan: the NFC sheet closes by itself, so keep the reason on screen until it is acknowledged.
     func receivePairingError(_ error: Error) {
+        guard awaitsOutcome || (error as? PairingError) == .startUncertain else { return }
+        awaitsOutcome = false
         isPairing = false
-        #if !targetEnvironment(simulator)
-        present(error)
-        #endif
+        if SensorScanProblemContent.isUserCancellation(error) {
+            return
+        }
+        phase = .problem(SensorScanProblemContent.make(for: error))
     }
-    
+
     func receivePairingInfo(_ info: SensorPairingInfo) {
-
-        print("Received Pairinginfo: \(String(describing: info))")
-
-        pairingInfo = info
-
+        awaitsOutcome = false
         isPairing = false
-        showPairingInfo = true
 
-        // calibrationdata must always be extracted from the full nfc scan
-        if let calibrationData = info.calibrationData {
-            do {
-                try KeychainManager.standard.setLibreNativeCalibrationData(calibrationData)
-            } catch {
-                NotificationHelper.sendCalibrationNotification(.invalidCalibrationData)
-                return
-            }
-            // here we assume success, data is not changed,
-            // and we trust that the remote endpoint returns correct data for the sensor
-
-            NotificationHelper.sendCalibrationNotification(.success)
-
-            UserDefaults.standard.calibrationMapping = CalibrationToSensorMapping(uuid: info.uuid, reverseFooterCRC: calibrationData.isValidForFooterWithReverseCRCs)
-
+        guard SensorPairingStorage.savePairedSensor(info) else {
+            phase = .problem(SensorScanProblemContent.make(for: PairingError.noSensorData))
+            return
         }
 
-        let max = info.sensorData?.maxMinutesWearTime ?? 0
-
-        let sensor = Sensor(uuid: info.uuid, patchInfo: info.patchInfo, maxAge: max, sensorName: info.sensorName, macAddress: info.macAddress,
-                            keyIndex: info.keyIndex, streamingAuthData: info.streamingAuthData)
-        UserDefaults.standard.preSelectedSensor = sensor
-
-        SelectionState.shared.selectedUID = pairingInfo.uuid
-        
-        // only relevant for launch through settings, as selectionstate can be persisted
-        // we need to enforce libre2 by removing any selected third party transmitter
-        SelectionState.shared.selectedStringIdentifier = nil
-        print("Paired and set selected UID to: \(String(describing: SelectionState.shared.selectedUID?.hex))")
-        saveNotifier.notify()
-        NotificationHelper.sendLibre2DirectFinishedSetupNotifcation()
-
+        onDirectPaired(info)
+        phase = .result(.connected(info))
     }
 
     var cancelButton: some View {
-        Button("Cancel") {
-            print("cancel button pressed")
+        Button(LocalizedString("Cancel", comment: "Cancel button")) {
             cancelNotifier.notify()
-
-        }// .accentColor(.red)
+        }
+        .disabled(isPairing)
     }
-    
-    
-    var body : some View {
+
+    private var isResult: Bool {
+        if case .result = phase { return true }
+        return false
+    }
+
+    private var isIntro: Bool {
+        if case .intro = phase { return true }
+        return false
+    }
+
+    var body: some View {
+        ZStack {
+            switch phase {
+            case .intro:
+                introView
+            case .problem(let problem):
+                SensorScanProblemView(
+                    problem: problem,
+                    isScanning: isPairing,
+                    onRetry: pairSensor,
+                    onClose: { cancelNotifier.notify() }
+                )
+            case .result(let kind):
+                SensorScanResultView(kind: kind) {
+                    onDirectDone()
+                }
+            }
+        }
+        .navigationTitle(LocalizedString("Connect Your Sensor", comment: "Navigation title for the Libre 2 onboarding scan screen"))
+        .navigationBarBackButtonHidden(isPairing || isResult)
+        .toolbar {
+            if isIntro {
+                ToolbarItem(placement: .topBarTrailing) {
+                    cancelButton
+                }
+            }
+        }
+        .onReceive(pairingService.publisher, perform: receivePairingInfo)
+        .onReceive(pairingService.errorPublisher, perform: receivePairingError)
+    }
+
+    private var introView: some View {
         GuidePage(content: {
-            
-            VStack {
-                getLeadingImage()
+            VStack(alignment: .leading, spacing: 16) {
+                ScanIllustration()
+                    .frame(maxWidth: .infinity)
                 #if targetEnvironment(simulator)
                 SimulatorPairingNotice(pairingService: pairingService)
                 #endif
                 if let bluetoothStatus {
                     SetupBluetoothWarning(status: bluetoothStatus)
                 }
-                HStack {
-                    InstructionList(instructions: [
-                        LocalizedString("Your sensor must be activated and fully warmed up.", comment: "Label text for step 1 of libre2 setup"),
-                        LocalizedString("Disconnect and unpair any other app or device communicating with the sensor via bluetooth.", comment: "Label text for step 2 of libre2 setup"),
-                        LocalizedString("Keep phone unlocked and your Loop app in the foreground.", comment: "Label text for step 3 of libre2 setup"),
-                        LocalizedString("The Bluetooth connection will take up to four minutes before it starts working.", comment: "Label text for step 3 of libre2 setup")
-                    ])
-                }
+                InstructionList(instructions: instructions)
             }
-
+            .padding(.vertical, 8)
         }) {
             VStack(spacing: 10) {
                 Button {
@@ -206,31 +232,23 @@ struct Libre2DirectSetup: View {
                 } label: {
                     if isPairing {
                         HStack(spacing: 10) {
-                            ProgressView()
-                            Text(LocalizedString("Pairing...", comment: "Button title for pairing sensor when pairing"))
+                            ProgressView().tint(.white)
+                            Text(LocalizedString("Scanning...", comment: "Button title while scanning a sensor"))
                         }
+                        .actionButtonStyle(.primary)
                     } else {
-                        Text(LocalizedString("Pair Sensor", comment: "Button title for pairing sensor"))
+                        Text(LocalizedString("Scan Sensor", comment: "Button title on the Connect Your Sensor onboarding screen"))
+                            .actionButtonStyle(.primary)
                     }
                 }
-                .actionButtonStyle(.primary)
                 .disabled(isPairing)
-            }.padding()
-        }
-        .navigationTitle("Libre 2 Setup")
-        .navigationBarBackButtonHidden(true)
-        .navigationBarItems(leading: cancelButton)  // the pair button does the save process for us! //, trailing: saveButton)
-        .onReceive(pairingService.publisher, perform: receivePairingInfo)
-        .onReceive(pairingService.errorPublisher, perform: receivePairingError)
-        .alert(item: $presentableStatus) { status in
-            Alert(title: Text(status.title), message: Text(status.message), dismissButton: .default(Text("Got it!")))
-        
+            }
         }
     }
 }
 
 struct Libre2DirectSetup_Previews: PreviewProvider {
     static var previews: some View {
-        Libre2DirectSetup(cancelNotifier: GenericObservableObject(), saveNotifier: GenericObservableObject(), pairingService: MockSensorPairingService())
+        Libre2DirectSetup(cancelNotifier: GenericObservableObject(), saveNotifier: GenericObservableObject(), pairingService: MockSensorPairingService(), onDirectPaired: { _ in }, onDirectDone: {})
     }
 }

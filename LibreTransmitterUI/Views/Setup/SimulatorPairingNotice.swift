@@ -20,6 +20,7 @@ struct SimulatorPairingNotice: View {
     @State private var sensor: String?  // what libre2sim says about its sensor; nil until checked
     @State private var reachable: Bool?
     @State private var pairingError: String?
+    @State private var selectedOutcome: SimulatedSensorPairingService.SimulatedOutcome = SimulatedSensorPairingService.simulatedOutcome
 
     // ImpossiBLE's CoreBluetooth stand-in, present only when its library is injected.
     private let bluetoothLoaded = NSClassFromString("CBSPeripheral") != nil
@@ -36,19 +37,34 @@ struct SimulatorPairingNotice: View {
             } icon: {
                 Image(systemName: "desktopcomputer")
             }
-            Text(verbatim: "The Simulator has no NFC or Bluetooth. Pair Sensor talks to libre2sim, a simulated Libre 2 running on this Mac. Its readings are made up: for development only, never for treatment decisions.")
+            Text(verbatim: "The Simulator has no NFC or Bluetooth. Scan talks to libre2sim or simulates a chosen outcome. For development only, never for treatment decisions.")
                 .font(.footnote)
                 .fixedSize(horizontal: false, vertical: true)
 
-            step(1, done: reachable,
-                 "Start libre2sim on this Mac (github.com/dabear/libre2sim): run ./start.sh in its folder.",
-                 detail: reachable == false ? "Not running at \(url.absoluteString)." : sensor)
-            step(2, done: bluetoothLoaded,
-                 "Give this app the ImpossiBLE library: start.sh sets it up in the running Simulator, so no scheme changes are needed. If this app was running before start.sh, run it again.",
-                 detail: bluetoothLoaded ? nil : "The library is not loaded, so the app cannot connect after pairing. Without start.sh's setup, add the DYLD_INSERT_LIBRARIES line it prints to the scheme (Run, Arguments, Environment Variables).")
-            step(3, done: nil,
-                 "Tap Pair Sensor. libre2sim's control panel (\(url.absoluteString)) can activate the sensor or end its warmup.",
-                 detail: nil)
+            Picker(selection: $selectedOutcome) {
+                ForEach(SimulatedSensorPairingService.SimulatedOutcome.allCases) { outcome in
+                    Text(verbatim: outcome.label).tag(outcome)
+                }
+            } label: {
+                Text(verbatim: "Simulated scan")
+                    .font(.subheadline)
+            }
+            .onChange(of: selectedOutcome) { _, newValue in
+                SimulatedSensorPairingService.simulatedOutcome = newValue
+                pairingError = nil
+            }
+
+            if selectedOutcome == .libre2sim {
+                step(1, done: reachable,
+                     "Start libre2sim on this Mac (github.com/dabear/libre2sim): run ./start.sh in its folder.",
+                     detail: reachable == false ? "Not running at \(url.absoluteString)." : sensor)
+                step(2, done: bluetoothLoaded,
+                     "Give this app the ImpossiBLE library: start.sh sets it up in the running Simulator, so no scheme changes are needed. If this app was running before start.sh, run it again.",
+                     detail: bluetoothLoaded ? nil : "The library is not loaded, so the app cannot connect after pairing. Without start.sh's setup, add the DYLD_INSERT_LIBRARIES line it prints to the scheme (Run, Arguments, Environment Variables).")
+                step(3, done: nil,
+                     "Tap Scan Sensor. libre2sim's control panel (\(url.absoluteString)) can activate the sensor or end its warmup.",
+                     detail: nil)
+            }
 
             if let pairingError {
                 Text(verbatim: "Pairing failed: \(pairingError)")
@@ -62,7 +78,9 @@ struct SimulatorPairingNotice: View {
         .task {
             // Recheck while the screen is up, so starting libre2sim shows here.
             while !Task.isCancelled {
-                await check()
+                if selectedOutcome == .libre2sim {
+                    await check()
+                }
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
             }
         }
